@@ -1,76 +1,76 @@
-# Security
+# Segurança
 
-The security rules of the project. [AGENTS.md](../AGENTS.md) tells the AI agents how to apply them; [ARCHITECTURE.md](ARCHITECTURE.md) shows where the app enforces them; [adr/](adr/README.md) explains why.
+As regras de segurança do projeto. O [AGENTS.md](../AGENTS.md) diz aos agentes de IA como aplicá-las; o [ARCHITECTURE.md](ARCHITECTURE.md) mostra onde o app as faz valer; os [adr/](adr/README.md) explicam por quê.
 
-**This repository may be public.** Anyone can read every file, every commit, every issue and every pull request, forever, and automated scanners read them within minutes. Treat everything you write here as published.
+**Este repositório pode ser público.** Qualquer pessoa pode ler todo arquivo, todo commit, toda issue e todo pull request, para sempre, e scanners automáticos os leem em minutos. Trate tudo que você escreve aqui como publicado.
 
-## Design principle: no security by obscurity
+## Princípio de design: sem segurança por obscuridade
 
-The code, the architecture and the endpoints are public by design. Security must hold when an attacker knows everything except the secrets:
+O código, a arquitetura e os endpoints são públicos por design. A segurança precisa se sustentar quando um atacante conhece tudo, exceto os segredos:
 
-- every check runs on the server (the Pages Functions and the API), never only in the browser;
-- no hidden URL, header or parameter protects anything;
-- the browser is untrusted: the UI hides things for convenience, the servers decide.
+- toda verificação roda no servidor (as Pages Functions e a API), nunca apenas no navegador;
+- nenhuma URL, header ou parâmetro escondido protege coisa alguma;
+- o navegador não é confiável: a UI esconde coisas por conveniência, os servidores decidem.
 
-## Rules for everything committed or published
+## Regras para tudo que é commitado ou publicado
 
-These apply to code, tests, fixtures, docs, comments, commit messages, branch names, pull requests, issues, screenshots and logs.
+Elas se aplicam a código, testes, fixtures, documentação, comentários, mensagens de commit, nomes de branch, pull requests, issues, screenshots e logs.
 
-1. **No secrets, ever.** Not in code, examples, tests, comments or history: API keys (`x-api-key` of the API), client secrets, access or refresh tokens, cookies, Cloudflare API tokens, OAuth credentials, passwords, private keys, `.dev.vars` and `.env*` contents.
-2. **Placeholders only.** Examples and fixtures use obviously fake values: `example.com`, `replace-with-the-api-key`. Never a real host, account id, project name, client id or email of the development or production environments.
-3. **No real personal or business data** in fixtures, screenshots, docs, issues and pull requests. Invent values.
-4. **No captured files.** Do not commit HAR files, logs, `dist/`, `.wrangler/`, coverage output, or screenshots that show cookies, tokens, URLs with codes or personal data.
-5. **Only the files you intend.** Check `git status` and the diff before every commit. `.dev.vars` and `.env*` are ignored on purpose; never force-add them.
+1. **Nenhum segredo, nunca.** Nem em código, exemplos, testes, comentários ou histórico: API keys (o `x-api-key` da API), client secrets, tokens de acesso ou de refresh, cookies, tokens da API da Cloudflare, credenciais de OAuth, senhas, chaves privadas, conteúdo de `.dev.vars` e `.env*`.
+2. **Apenas placeholders.** Exemplos e fixtures usam valores obviamente falsos: `example.com`, `replace-with-the-api-key`. Nunca um host, id de conta, nome de projeto, client id ou e-mail reais dos environments de desenvolvimento ou produção.
+3. **Nenhum dado pessoal ou de negócio real** em fixtures, screenshots, documentação, issues e pull requests. Invente valores.
+4. **Nenhum arquivo capturado.** Não faça commit de arquivos HAR, logs, `dist/`, `.wrangler/`, saída de cobertura, nem screenshots que mostrem cookies, tokens, URLs com codes ou dados pessoais.
+5. **Apenas os arquivos que você pretende.** Confira o `git status` e o diff antes de todo commit. O `.dev.vars` e o `.env*` são ignorados de propósito; nunca os adicione à força.
 
-## Rules for the app
+## Regras para o app
 
-6. **No token or key exposed to JavaScript.** Tokens live only in HttpOnly cookies set by the Functions, which a script cannot read (it can still make requests as the user while the page is open: the CSP and React escaping are what limit that). The `x-api-key` of the API is a secret of the Functions. Nothing sensitive in JavaScript, `localStorage`, `sessionStorage`, a `VITE_` variable or a URL.
-   - The only value in a URL is the single-use login `code` on `/auth/callback`, and the page removes it as soon as it reads it. <!-- @template:login-google:line -->
-7. **Cookies:** `__Host-` prefix, `HttpOnly`, `Secure`, `Path=/`, no `Domain`. Session cookies are `SameSite=Strict`.
-   - The short-lived login (PKCE) cookie is `SameSite=Lax`, because the return from Google is a cross-site navigation, and it is deleted after use. <!-- @template:login-google:line -->
-8. **CSRF:** every `/api` request other than `GET` or `HEAD` needs the same `Origin` and `X-Requested-With`, with the name of the project as the value.
-9. **Proxy allowlist:** the Functions forward only the known API paths. Never widen it to "everything". Refuse `.`, `..` and empty segments.
-10. **CSP and headers** in `public/_headers`: `default-src 'self'`, no inline script and no inline style (`style-src 'self'`, no `unsafe-inline`), no `data:` image, fonts and assets self-hosted, no framing, `nosniff`, no referrer, no indexing. Do not weaken them to make a change work; report it instead. React sets the styles it needs through the style API of the DOM, which the policy allows.
+6. **Nenhum token ou chave exposto ao JavaScript.** Os tokens vivem apenas em cookies HttpOnly definidos pelas Functions, que um script não consegue ler (ele ainda pode fazer requisições como o usuário enquanto a página está aberta: a CSP e o escape do React é que limitam isso). O `x-api-key` da API é um segredo das Functions. Nada sensível no JavaScript, no `localStorage`, no `sessionStorage`, em uma variável `VITE_` ou em uma URL.
+   - O único valor em uma URL é o `code` de login de uso único em `/auth/callback`, e a página o remove assim que o lê. <!-- @template:login-google:line -->
+7. **Cookies:** prefixo `__Host-`, `HttpOnly`, `Secure`, `Path=/`, sem `Domain`. Os cookies de sessão são `SameSite=Strict`.
+   - O cookie de login de curta duração (PKCE) é `SameSite=Lax`, porque o retorno do Google é uma navegação entre sites, e ele é apagado depois do uso. <!-- @template:login-google:line -->
+8. **CSRF:** toda requisição `/api` que não seja `GET` ou `HEAD` precisa do mesmo `Origin` e de `X-Requested-With`, com o nome do projeto como valor.
+9. **Allowlist do proxy:** as Functions encaminham apenas os paths conhecidos da API. Nunca a amplie para "tudo". Recuse `.`, `..` e segmentos vazios.
+10. **CSP e headers** em `public/_headers`: `default-src 'self'`, sem script inline e sem estilo inline (`style-src 'self'`, sem `unsafe-inline`), sem imagem `data:`, fontes e assets auto-hospedados, sem framing, `nosniff`, sem referrer, sem indexação. Não os enfraqueça para fazer uma mudança funcionar; reporte. O React define os estilos de que precisa pela API de estilo do DOM, que a política permite.
 11. **Login:**
-   - The credentials go to the Function and from there to the API; they are never stored or logged, and a refused login sets no cookie. <!-- @template:login-password:line -->
-   - The PKCE `code_verifier` and `state` are created by the Functions and kept in the HttpOnly cookie. The `state` is compared before the code is exchanged. Redirect URLs are exact. <!-- @template:login-google:line -->
-12. **Errors and logs:** responses carry a generic message and a code. Logs carry an event name and safe fields only: never tokens, cookies, codes, verifiers, keys, passwords, request or response bodies.
-13. **Session behavior:** a `503` from the API is not a session problem and never logs the user out; a refused login or code never triggers a refresh; logout and idle logout reach every tab.
-14. **Input:** treat every API value as untrusted text when rendering (React escaping only; no `dangerouslySetInnerHTML`). Validate in the browser the same rules the API checks, for the messages; the API checks them again.
+   - As credenciais vão para a Function e dela para a API; nunca são armazenadas nem registradas em log, e um login recusado não define cookie. <!-- @template:login-password:line -->
+   - O `code_verifier` e o `state` do PKCE são criados pelas Functions e guardados no cookie HttpOnly. O `state` é comparado antes de o code ser trocado. As URLs de redirecionamento são exatas. <!-- @template:login-google:line -->
+12. **Erros e logs:** as respostas carregam uma mensagem genérica e um código. Os logs carregam um nome de evento e campos seguros apenas: nunca tokens, cookies, codes, verifiers, chaves, senhas, bodies de requisição ou de resposta.
+13. **Comportamento da sessão:** um `503` da API não é um problema de sessão e nunca desloga o usuário; um login ou code recusado nunca dispara um refresh; o logout e o logout por inatividade alcançam todas as abas.
+14. **Entrada:** trate todo valor da API como texto não confiável ao renderizar (apenas o escape do React; sem `dangerouslySetInnerHTML`). Valide no navegador as mesmas regras que a API verifica, pelas mensagens; a API as verifica de novo.
 
-## Rules for dependencies and CI
+## Regras para dependências e CI
 
-15. **No new dependency without a demonstrated need.** Prefer well-known, maintained packages. Commit `package-lock.json`. Review Dependabot pull requests; read the changelog of a major update.
-16. **Workflows use the least privilege.** `permissions: contents: read` by default. Secrets exist only in the `dev` and `prd` GitHub environments and are used only by the deploy jobs, which run on pushes to `develop` and `main`, never on pull requests.
-17. **Never use `pull_request_target`** or run code from a fork with secrets. Never print a secret in a workflow log. Use actions from official publishers.
-18. **Cloudflare token:** scoped to *Cloudflare Pages: Edit* on one account, one per environment if you want to revoke them independently.
+15. **Nenhuma dependência nova sem necessidade demonstrada.** Prefira pacotes conhecidos e mantidos. Faça commit do `package-lock.json`. Revise os pull requests do Dependabot; leia o changelog de uma atualização major.
+16. **Os workflows usam o menor privilégio.** `permissions: contents: read` por padrão. Os secrets existem apenas nos environments `dev` e `prd` do GitHub e são usados apenas pelos jobs de deploy, que rodam em pushes para `develop` e `main`, nunca em pull requests.
+17. **Nunca use `pull_request_target`** nem rode código de um fork com secrets. Nunca imprima um secret em um log de workflow. Use actions de publicadores oficiais.
+18. **Token da Cloudflare:** restrito a *Cloudflare Pages: Edit* em uma conta, um por environment se você quiser revogá-los de forma independente.
 
-`tests/repo/` checks the rules that a machine can check (secrets, placeholders, the CSP, the workflow). Do not edit a rule there to make a change pass.
+O `tests/repo/` verifica as regras que uma máquina consegue verificar (segredos, placeholders, a CSP, o workflow). Não edite uma regra ali para fazer uma mudança passar.
 
-## What this design does not give you
+## O que este design não garante
 
-- **A real login for the fake API.** `mock-api/` has one demo user and keeps tokens in memory. It is for development, never for a server anyone can reach.
-- **Protection against a compromised API or Cloudflare account.** The Functions trust the API and hold its key.
-- **A rate limit.** Throttling of the login belongs to the API (the fake one shows how the app reacts to a `429`). Add a Cloudflare rate-limiting rule on `/api/auth/*` if the API has none.
-- **Content security for user-provided HTML.** The app never renders HTML from the API. If a screen must, sanitize it with a maintained library and keep the CSP.
+- **Um login de verdade para a API falsa.** O `mock-api/` tem um usuário de demonstração e guarda os tokens em memória. Ele é para desenvolvimento, nunca para um servidor que alguém possa alcançar.
+- **Proteção contra uma API ou conta da Cloudflare comprometida.** As Functions confiam na API e guardam a chave dela.
+- **Um rate limit.** O throttling do login pertence à API (a falsa mostra como o app reage a um `429`). Adicione uma regra de rate limiting da Cloudflare em `/api/auth/*` se a API não tiver nenhuma.
+- **Segurança de conteúdo para HTML fornecido pelo usuário.** O app nunca renderiza HTML vindo da API. Se uma tela precisar, sanitize-o com uma biblioteca mantida e mantenha a CSP.
 
-## Settings the owner must turn on in GitHub
+## Configurações que o dono deve ativar no GitHub
 
-The assistant cannot change repository settings. Turn these on and keep them on:
+O assistente não consegue mudar as configurações do repositório. Ative estas e mantenha-as ativas:
 
-- **Secret scanning** and **push protection** (Settings → Code security). Push protection blocks a push that contains a known secret.
-- **Dependabot alerts** and **security updates**; the repository already has weekly version updates.
+- **Secret scanning** e **push protection** (Settings → Code security). A push protection bloqueia um push que contenha um segredo conhecido.
+- **Alertas do Dependabot** e **security updates**; o repositório já tem atualizações semanais de versão.
 - **Private vulnerability reporting.**
-- **Branch protection** for `main` and `develop`: require the `validate` check and a pull request; no force push.
-- **Actions → General:** read-only default token permissions; require approval for pull requests from outside collaborators.
-- **Environments** `dev` and `prd`: the Cloudflare secrets live here; add required reviewers to `prd`.
-- Two-factor authentication on the GitHub and Cloudflare accounts.
+- **Branch protection** para `main` e `develop`: exija o check `validate` e um pull request; sem force push.
+- **Actions → General:** permissões padrão do token somente leitura; exija aprovação para pull requests de colaboradores externos.
+- **Environments** `dev` e `prd`: os secrets da Cloudflare vivem aqui; adicione required reviewers ao `prd`.
+- Autenticação de dois fatores nas contas do GitHub e da Cloudflare.
 
-## If a secret is exposed
+## Se um segredo for exposto
 
-Assume it is already copied, even if you delete it a minute later. In this order:
+Presuma que ele já foi copiado, mesmo que você o apague um minuto depois. Nesta ordem:
 
-1. **Revoke or rotate it first.** The API key: change it in the API and update the secret of the Functions. A Cloudflare token: roll it. An OAuth secret: reset it at the provider and in the sign-in service.
-2. Check the logs of the services for use of the old value.
-3. Only then remove it from the files and, if needed, from the history. Rewriting history does not undo the exposure, and it is done by the owner, never by the assistant.
-4. Note what happened and what changed in an [ADR](adr/README.md) if a rule needs to change.
+1. **Revogue ou rotacione primeiro.** A API key: mude-a na API e atualize o secret das Functions. Um token da Cloudflare: gere um novo. Um secret de OAuth: redefina-o no provedor e no serviço de login.
+2. Confira os logs dos serviços em busca de uso do valor antigo.
+3. Só então remova-o dos arquivos e, se necessário, do histórico. Reescrever o histórico não desfaz a exposição, e é feito pela pessoa dona, nunca pelo assistente.
+4. Registre o que aconteceu e o que mudou em um [ADR](adr/README.md) se uma regra precisar mudar.

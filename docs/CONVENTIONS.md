@@ -1,136 +1,136 @@
-# My Web App Conventions
+# Convenções do My Web App
 
-## 1. Purpose
+## 1. Finalidade
 
-This document answers one question: **when I write new code in this repository, which rules must I follow?** It is a rule book. Most rules come from the two apps the template was extracted from, and many are enforced by tooling or tests.
+Este documento responde a uma pergunta: **quando eu escrevo código novo neste repositório, quais regras devo seguir?** É um livro de regras. A maior parte delas vem dos dois apps de onde o template foi extraído, e muitas são verificadas por ferramentas ou testes.
 
-| Document | Answers |
+| Documento | Responde |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | How the app is built today. |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | How to work in the repository: setup, commands, step-by-step guides. |
-| **CONVENTIONS.md** | Which rules new code follows. |
-| [SECURITY.md](SECURITY.md) | The security rules. They come first when they disagree with this file. |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Como o app é construído hoje. |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Como trabalhar no repositório: setup, comandos, guias passo a passo. |
+| **CONVENTIONS.md** | Quais regras o código novo segue. |
+| [SECURITY.md](SECURITY.md) | As regras de segurança. Elas vêm primeiro quando discordam deste arquivo. |
 
-| Level | Meaning |
+| Nível | Significado |
 |---|---|
-| **MUST** | Required: a project invariant, enforced by tooling or tests, or a consolidated decision. |
-| **SHOULD** | Strongly established convention; exceptions are possible but must be justified. |
-| **AVOID** | A pattern that must not be introduced without an explicit decision. |
+| **MUST** | Obrigatório: uma invariante do projeto, verificada por ferramentas ou testes, ou uma decisão consolidada. |
+| **SHOULD** | Convenção fortemente estabelecida; exceções são possíveis, mas precisam ser justificadas. |
+| **AVOID** | Um padrão que não deve ser introduzido sem uma decisão explícita. |
 
 ---
 
-## 2. General principles
+## 2. Princípios gerais
 
-1. **Everything goes through `/api`.** The browser never calls the API, and never holds a token or a key.
-2. **Components never call `fetch`.** Screens call hooks; hooks call `apiRequest`.
-3. **Every screen shows its states:** loading, error and empty, with a clear message in the language of the user.
-4. **The API decides.** The browser checks the same rules for the messages; the API checks them again.
-5. **Human readability comes first.** Write boring code for the next developer. No new dependency, abstraction or state library without a demonstrated need.
+1. **Tudo passa pelo `/api`.** O navegador nunca chama a API, e nunca guarda um token ou uma chave.
+2. **Componentes nunca chamam `fetch`.** As telas chamam hooks; os hooks chamam o `apiRequest`.
+3. **Toda tela mostra os seus estados:** carregando, erro e vazio, com uma mensagem clara no idioma do usuário.
+4. **A API decide.** O navegador verifica as mesmas regras para as mensagens; a API as verifica de novo.
+5. **A legibilidade humana vem primeiro.** Escreva código simples para a próxima pessoa desenvolvedora. Nenhuma dependência, abstração ou biblioteca de estado nova sem necessidade demonstrada.
 
-### Design and readability
+### Design e legibilidade
 
 **MUST**
-- Use descriptive names, explicit control flow, small functions and comments that say **why**.
-- Keep a screen explicit: its columns, fields and texts are written in the screen, not built from a configuration object.
+- Use nomes descritivos, fluxo de controle explícito, funções pequenas e comentários que dizem **por quê**.
+- Mantenha uma tela explícita: as colunas, os campos e os textos dela são escritos na própria tela, não construídos a partir de um objeto de configuração.
 
 **AVOID**
-- A global state library, a form library or a component library "in case it is needed". TanStack Query holds the server data and `useState` holds the rest.
-- Clever generics and abstractions that save a few lines and cost a reader an hour.
+- Uma biblioteca de estado global, de formulários ou de componentes "para o caso de precisar". O TanStack Query guarda os dados do servidor e o `useState` guarda o resto.
+- Generics e abstrações espertos que economizam algumas linhas e custam uma hora a quem lê.
 
 ---
 
-## 3. Structure
+## 3. Estrutura
 
 **MUST**
-- One folder per screen in `src/pages/<name>/`; components shared by screens in `src/components/`; one module per resource in `src/api/`.
-- Path alias `@/` for imports from `src/`; relative imports only inside a folder.
-- A new section of the menu is added to `src/layout/nav-items.ts`, once. The menu, the bottom bar, the titles and the page title read from it.
-- Code of the Functions in `functions/` (the routes) and `server/` (what they share). **Tests and helpers never go in `functions/`**: every file there becomes a route.
+- Uma pasta por tela em `src/pages/<name>/`; componentes compartilhados entre telas em `src/components/`; um módulo por recurso em `src/api/`.
+- O alias de path `@/` para imports a partir de `src/`; imports relativos apenas dentro de uma pasta.
+- Uma nova seção do menu é adicionada ao `src/layout/nav-items.ts`, uma única vez. O menu, a barra inferior, os títulos e o título da página leem dele.
+- O código das Functions em `functions/` (as rotas) e `server/` (o que elas compartilham). **Testes e helpers nunca vão em `functions/`**: todo arquivo ali vira uma rota.
 
 **SHOULD**
-- Name files after what they hold: `ExamplesPage.tsx`, `ExampleFormDialog.tsx`, `examples.ts`, `use-list-view.ts` (hooks and non-component modules in kebab-case).
+- Nomeie os arquivos pelo que guardam: `ExamplesPage.tsx`, `ExampleFormDialog.tsx`, `examples.ts`, `use-list-view.ts` (hooks e módulos que não são componentes em kebab-case).
 
 ---
 
-## 4. Data
+## 4. Dados
 
 **MUST**
-- A TanStack Query hook per resource in `src/api/<resource>.ts`, with its query keys. A resource with the usual five routes uses `createResource`.
-- Mutations invalidate exactly the queries they change.
-- Every call goes through `apiRequest` (`src/api/client.ts`). It sends the CSRF header, renews an expired token once and never adds a token.
-- A new API route is added to `server/routes.ts` on purpose, with the methods the API defines for it and a test. Never widen it.
-- The types mirror the API ([API-CONTRACT.md](API-CONTRACT.md)). Dates arrive as ISO strings and are shown through `useFormat()`.
+- Um hook do TanStack Query por recurso em `src/api/<resource>.ts`, com as suas query keys. Um recurso com as cinco rotas usuais usa o `createResource`.
+- As mutations invalidam exatamente as queries que mudam.
+- Toda chamada passa pelo `apiRequest` (`src/api/client.ts`). Ele envia o header de CSRF, renova um token expirado uma vez e nunca adiciona um token.
+- Uma nova rota da API é adicionada ao `server/routes.ts` de propósito, com os métodos que a API define para ela e um teste. Nunca a amplie.
+- Os tipos espelham a API ([API-CONTRACT.md](API-CONTRACT.md)). As datas chegam como strings ISO e são mostradas pelo `useFormat()`.
 
 **AVOID**
-- Reading a whole large list in the browser to filter it. Page it with the API (`PagedListScreen`) and, when it needs a filter the API lacks, add the filter to the API.
-- Money as a JavaScript number. Keep the string of the API, show it with a helper that works on the string, and sum in integer cents.
+- Ler uma lista grande inteira no navegador para filtrá-la. Pagine com a API (`PagedListScreen`) e, quando ela precisar de um filtro que a API não tem, adicione o filtro à API.
+- Dinheiro como um número do JavaScript. Mantenha a string da API, mostre-a com um helper que trabalhe sobre a string, e some em centavos inteiros.
 
 ---
 
-## 5. Screens and forms
+## 5. Telas e formulários
 
 **MUST**
-- Use `PagedListScreen`, `FormDialog`, `ConfirmDialog` and the toast (`useToast`) for a CRUD screen, as `ExamplesPage` does.
-- Check the fields with `src/lib/validation.ts`, with the limits of the API, before sending. Move the focus to the first field with an error (`FormDialog` does it).
-- Send only the fields that changed on an edit (`changedFields`).
-- Explain a `409` by the operation (`saveErrorMessage`): "already exists" on create and update, "in use" on delete.
-- A destructive action asks for a confirmation that says what happens and to whom. The name of the record is in the text and in the label of its button.
-- Show every API error with `errorMessage` (by code). The raw message of the server is never shown. A `503` is not a session problem.
-- Labels point to their controls, errors are `role="alert"`, and every button that acts on a record says which one in its accessible name.
+- Use `PagedListScreen`, `FormDialog`, `ConfirmDialog` e o toast (`useToast`) para uma tela de CRUD, como o `ExamplesPage` faz.
+- Verifique os campos com o `src/lib/validation.ts`, com os limites da API, antes de enviar. Mova o foco para o primeiro campo com erro (o `FormDialog` faz isso).
+- Envie apenas os campos que mudaram em uma edição (`changedFields`).
+- Explique um `409` pela operação (`saveErrorMessage`): "já existe" ao criar e atualizar, "em uso" ao excluir.
+- Uma ação destrutiva pede uma confirmação que diz o que acontece e com quem. O nome do registro está no texto e no rótulo do botão dele.
+- Mostre todo erro da API com o `errorMessage` (pelo código). A mensagem bruta do servidor nunca é mostrada. Um `503` não é um problema de sessão.
+- Os rótulos apontam para os seus controles, os erros são `role="alert"`, e todo botão que age sobre um registro diz qual no seu nome acessível.
 
 **SHOULD**
-- Use a page (`/new`, `/:id/edit`) instead of a dialog when a form has many fields; a phone has little room.
-- Keep the previous page of a list on screen, dimmed, while the next one loads.
+- Use uma página (`/new`, `/:id/edit`) em vez de um diálogo quando um formulário tiver muitos campos; um celular tem pouco espaço.
+- Mantenha a página anterior de uma lista na tela, esmaecida, enquanto a próxima carrega.
 
 ---
 
-## 6. Language
+## 6. Idioma
 
 **MUST**
-- Every text of the interface comes from the dictionary in `src/i18n/messages/` (`useT()`), written once for both languages with `defineMessages`. **Never write a text of the interface in a component.**
-- Numbers and dates go through `useFormat()`.
-- Code, comments, documentation, commit messages and pull requests are in English.
+- Todo texto da interface vem do dicionário em `src/i18n/messages/` (`useT()`), escrito uma vez para os dois idiomas com o `defineMessages`. **Nunca escreva um texto da interface em um componente.**
+- Números e datas passam pelo `useFormat()`.
+- Código, comentários, mensagens de commit e pull requests são em inglês. A documentação (os arquivos `.md`) é em português, com os termos técnicos mantidos em inglês.
 
 **SHOULD**
-- One dictionary file per screen or group of screens, registered in `src/i18n/messages.ts`.
-- Plurals as two keys (`.one`, `.other`).
+- Um arquivo de dicionário por tela ou grupo de telas, registrado em `src/i18n/messages.ts`.
+- Plurais como duas chaves (`.one`, `.other`).
 
 ---
 
-## 7. TypeScript, lint and style
+## 7. TypeScript, lint e estilo
 
 **MUST**
-- `strict`, no `any` without a reason in a comment, and no unused code. `npm run lint` and `npm run check:ts` pass with no errors or warnings.
-- No `console.log` (`console.error` and `console.warn` only for the events of the Functions). Logs carry an event name and safe fields: never a token, a cookie, a code, a key, a body or a personal value.
-- Colors, radii, spacing and type from the tokens in `src/index.css`; never a color written by hand. To re-theme the app, change the tokens.
-- No `style` attribute written in markup or in `index.html`, no inline script and no event attribute: the CSP forbids them ([ADR 0004](adr/0004-strict-content-security-policy.md)). React's `style` prop is fine.
-- Self-host fonts and assets. No external host in the page.
+- `strict`, nenhum `any` sem um motivo em um comentário, e nenhum código sem uso. `npm run lint` e `npm run check:ts` passam sem erros nem avisos.
+- Nenhum `console.log` (`console.error` e `console.warn` apenas para os eventos das Functions). Os logs carregam um nome de evento e campos seguros: nunca um token, um cookie, um code, uma chave, um body ou um valor pessoal.
+- Cores, raios, espaçamento e tipografia a partir dos tokens em `src/index.css`; nunca uma cor escrita à mão. Para mudar o tema do app, altere os tokens.
+- Nenhum atributo `style` escrito no markup ou no `index.html`, nenhum script inline e nenhum atributo de evento: a CSP os proíbe ([ADR 0004](adr/0004-strict-content-security-policy.md)). A prop `style` do React é aceitável.
+- Fontes e assets auto-hospedados. Nenhum host externo na página.
 
 **SHOULD**
-- `type` over `interface` for data; a union of literals over an `enum`.
-- Small components; extract a hook when a component holds more than one concern.
+- `type` em vez de `interface` para dados; uma união de literais em vez de um `enum`.
+- Componentes pequenos; extraia um hook quando um componente tiver mais de uma responsabilidade.
 
 **AVOID**
-- `dangerouslySetInnerHTML`, `eval` and `new Function`.
-- `useEffect` to derive state that can be computed while rendering.
+- `dangerouslySetInnerHTML`, `eval` e `new Function`.
+- `useEffect` para derivar um estado que pode ser calculado durante a renderização.
 
 ---
 
-## 8. Tests
+## 8. Testes
 
 **MUST**
-- A change to a Function has a test in `tests/bff/` with a mocked `fetch`; a change to the contract also changes `tests/contract/`.
-- A new screen with a form, a dialog or a flow of the user has a component test (`*.spec.tsx`, with `// @vitest-environment jsdom` at the top). Look for what the user sees (labels, roles, messages), not for the structure.
-- A change to the session, the cookies, the headers or a flow that crosses pages has an end-to-end test in `e2e/` (Playwright). Prove that a test of a protection can fail: remove the protection for a moment and watch the test break.
-- Fixtures use invented data and placeholders only.
-- Logic (`src/lib`, `src/api`, `src/auth`) has unit tests next to it (`*.spec.ts`).
+- Uma mudança em uma Function tem um teste em `tests/bff/` com um `fetch` mockado; uma mudança no contrato também altera o `tests/contract/`.
+- Uma tela nova com um formulário, um diálogo ou um fluxo do usuário tem um teste de componente (`*.spec.tsx`, com `// @vitest-environment jsdom` no topo). Procure o que o usuário vê (rótulos, roles, mensagens), não a estrutura.
+- Uma mudança na sessão, nos cookies, nos headers ou em um fluxo que atravessa páginas tem um teste ponta a ponta em `e2e/` (Playwright). Prove que o teste de uma proteção pode falhar: remova a proteção por um instante e veja o teste quebrar.
+- As fixtures usam apenas dados inventados e placeholders.
+- A lógica (`src/lib`, `src/api`, `src/auth`) tem testes unitários ao lado dela (`*.spec.ts`).
 
 **SHOULD**
-- Name tests `should …`, with the behavior in the sentence.
-- Test the failure paths as much as the success: a refused login, a `409`, a `503`, an expired session.
+- Nomeie os testes `should …`, com o comportamento na frase.
+- Teste os caminhos de falha tanto quanto os de sucesso: um login recusado, um `409`, um `503`, uma sessão expirada.
 
 ---
 
-## 9. Code that should not be copied
+## 9. Código que não deve ser copiado
 
-Nothing is listed today. When a project finds code that breaks a rule above and cannot be fixed now, list it here with the reason, so nobody copies it.
+Nada está listado hoje. Quando um projeto encontrar código que quebra uma regra acima e não puder ser corrigido agora, liste-o aqui com o motivo, para que ninguém o copie.

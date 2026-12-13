@@ -6,52 +6,52 @@
 [![CodeQL](https://github.com/HenriqueVon/template-react-bff-cloudflare/actions/workflows/codeql.yml/badge.svg)](https://github.com/HenriqueVon/template-react-bff-cloudflare/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A production-minded starting point for web apps that sign users in and talk to an API: **React 19**, TypeScript, Vite, Tailwind and TanStack Query in the browser, and a **backend for the frontend on Cloudflare Pages Functions** that keeps every token out of reach of JavaScript. Create a project, run one command, and start with a session that renews itself, a strict CSP, a fake API to develop against, tests and CI.
+Um ponto de partida pensado para produção para aplicações web que autenticam usuários e conversam com uma API: **React 19**, TypeScript, Vite, Tailwind e TanStack Query no navegador, e um **backend for the frontend nas Cloudflare Pages Functions** que mantém todo token fora do alcance do JavaScript. Crie um projeto, rode um comando e comece com uma sessão que se renova sozinha, uma CSP estrita, uma API falsa para desenvolver, testes e CI.
 
-[**Use this template**](https://github.com/HenriqueVon/template-react-bff-cloudflare/generate)
+[**Use este template**](https://github.com/HenriqueVon/template-react-bff-cloudflare/generate)
 
-## Why it is useful
+## Por que é útil
 
-- **No token exposed to JavaScript.** The access and the refresh token live in `__Host-` HttpOnly cookies set by the Functions, which also hold the API key and forward each call. A script injected into the page cannot read or steal the session, and the key is never in the bundle. HttpOnly does not stop such a script from making requests as the user while the page is open, and the docs say so ([ADR 0001](docs/adr/0001-bff-with-httponly-cookies.md)).
-- **A session that behaves.** The refresh token rotates and only one refresh runs at a time, across tabs, so a user with three tabs open is not logged out by the API's reuse detection ([ADR 0003](docs/adr/0003-one-refresh-at-a-time.md)). Idle logout, logout on every tab and "sign out of all devices" are included.
-- **Two logins, one kept.** `npm run init -- --login password` or `--login google`: email and password, or Google with PKCE and `state`. The code, tests and docs of the other one are removed.
-- **Develops without an API.** A zero-dependency fake API implements the contract (login, rotation with reuse detection, the Google flow, a CRUD), so the template runs a minute after `npm install`. And **the real Functions are tested against it, with no mock**, so the Functions and the fake cannot drift apart without a test failing. Your own API can still differ from them: [docs/API-CONTRACT.md](docs/API-CONTRACT.md) says what it must answer ([ADR 0005](docs/adr/0005-fake-api.md)).
-- **Tested in a real browser.** Playwright drives the build served the way Cloudflare serves it, with the real headers: the login, the session renewing itself, **two tabs refreshing at the same time**, a logout without a connection, the CSP, the cookies and the layout on a phone, a tablet and a laptop. The test of the race was checked by removing the lock and watching it fail ([ADR 0003](docs/adr/0003-one-refresh-at-a-time.md)). A CSP with `'self'` in every directive and no inline code, a CSRF check, an allowlist for the proxy, and tests that fail if any of them is loosened ([ADR 0004](docs/adr/0004-strict-content-security-policy.md)).
-- **A reference screen.** `src/pages/examples` is a complete paged CRUD (validation, dialogs, toasts, states, a table or cards) with a component test per flow, to copy when adding a resource.
-- **Two languages, checked by the compiler.** English and Portuguese: a key missing in one of them does not compile ([ADR 0006](docs/adr/0006-dictionary-checked-at-compile-time.md)).
-- **CI that proves the generator.** One workflow runs `npm run init` in four combinations and then lint, type check, tests and build on each generated project.
-- **Ready for AI-assisted work.** `AGENTS.md` (imported by `CLAUDE.md`) and `docs/` give an AI agent, or a new teammate, the architecture, the rules, the limits of what it may do and the checks to run.
+- **Nenhum token exposto ao JavaScript.** O token de acesso e o de refresh vivem em cookies HttpOnly `__Host-` definidos pelas Functions, que também guardam a API key e encaminham cada chamada. Um script injetado na página não consegue ler nem roubar a sessão, e a chave nunca está no bundle. O HttpOnly não impede que esse script faça requisições como o usuário enquanto a página está aberta, e a documentação diz isso ([ADR 0001](docs/adr/0001-bff-with-httponly-cookies.md)).
+- **Uma sessão que se comporta.** O refresh token rotaciona e apenas um refresh roda por vez, entre abas, então um usuário com três abas abertas não é deslogado pela detecção de reuso da API ([ADR 0003](docs/adr/0003-one-refresh-at-a-time.md)). Logout por inatividade, logout em todas as abas e "sair de todos os dispositivos" estão incluídos.
+- **Dois logins, um mantido.** `npm run init -- --login password` ou `--login google`: e-mail e senha, ou Google com PKCE e `state`. O código, os testes e a documentação do outro são removidos.
+- **Desenvolve sem uma API.** Uma API falsa sem dependências implementa o contrato (login, rotação com detecção de reuso, o fluxo do Google, um CRUD), então o template roda um minuto depois do `npm install`. E **as Functions reais são testadas contra ela, sem mock**, então as Functions e a API falsa não conseguem se afastar sem que um teste falhe. A sua própria API ainda pode diferir delas: o [docs/API-CONTRACT.md](docs/API-CONTRACT.md) diz o que ela deve responder ([ADR 0005](docs/adr/0005-fake-api.md)).
+- **Testado em um navegador de verdade.** O Playwright dirige o build servido do jeito que a Cloudflare o serve, com os headers reais: o login, a sessão se renovando sozinha, **duas abas fazendo refresh ao mesmo tempo**, um logout sem conexão, a CSP, os cookies e o layout em um celular, um tablet e um notebook. O teste da corrida foi verificado removendo o lock e vendo-o falhar ([ADR 0003](docs/adr/0003-one-refresh-at-a-time.md)). Uma CSP com `'self'` em toda diretiva e sem código inline, uma verificação de CSRF, uma allowlist para o proxy, e testes que falham se qualquer um deles for afrouxado ([ADR 0004](docs/adr/0004-strict-content-security-policy.md)).
+- **Uma tela de referência.** `src/pages/examples` é um CRUD paginado completo (validação, diálogos, toasts, estados, uma tabela ou cards) com um teste de componente por fluxo, para copiar ao adicionar um recurso.
+- **Dois idiomas, verificados pelo compilador.** Inglês e português: uma chave ausente em um deles não compila ([ADR 0006](docs/adr/0006-dictionary-checked-at-compile-time.md)).
+- **CI que prova o gerador.** Um workflow roda `npm run init` em quatro combinações e depois lint, checagem de tipos, testes e build em cada projeto gerado.
+- **Pronto para trabalho assistido por IA.** O `AGENTS.md` (importado pelo `CLAUDE.md`) e o `docs/` dão a um agente de IA, ou a uma pessoa nova no time, a arquitetura, as regras, os limites do que ele pode fazer e as verificações a executar.
 
-## What it looks like
+## Como ele se parece
 
-The reference screen of the template, as a Playwright test captures it from the real app, with the fake API behind it (`SCREENSHOTS=1 npx playwright test e2e/screenshots.spec.ts`). The colors are tokens in `src/index.css`: a project re-themes the app by changing them.
+A tela de referência do template, como um teste do Playwright a captura do app real, com a API falsa atrás dele (`SCREENSHOTS=1 npx playwright test e2e/screenshots.spec.ts`). As cores são tokens em `src/index.css`: um projeto muda o tema do app alterando-as.
 
-![The list of examples: a table with the name, the description and the date, and the buttons to edit and delete](docs/images/examples.png)
+![A lista de exemplos: uma tabela com o nome, a descrição e a data, e os botões de editar e apagar](docs/images/examples.png)
 
 <table>
   <tr>
-    <td width="36%"><img src="docs/images/login.png" alt="The login page, with the form of the password login and the button of the Google login"></td>
-    <td width="36%"><img src="docs/images/form.png" alt="The dialog to edit an example, with the field checked before it is sent"></td>
-    <td width="28%"><img src="docs/images/phone.png" alt="The list on a phone: cards instead of a table, and the menu at the bottom"></td>
+    <td width="36%"><img src="docs/images/login.png" alt="A página de login, com o formulário do login por senha e o botão do login com Google"></td>
+    <td width="36%"><img src="docs/images/form.png" alt="O diálogo para editar um exemplo, com o campo verificado antes de ser enviado"></td>
+    <td width="28%"><img src="docs/images/phone.png" alt="A lista em um celular: cards em vez de uma tabela, e o menu na parte de baixo"></td>
   </tr>
 </table>
 
-## Use it
+## Como usar
 
-1. Click **Use this template** (or copy this folder).
-2. Run `npm run init -- --name orders-web --login password` (or `--login google`; add `--remove-example` to start without the example screen).
-3. Run `npm install`, then `npm run dev`, and open http://localhost:5173.
+1. Clique em **Use this template** (ou copie esta pasta).
+2. Rode `npm run init -- --name orders-web --login password` (ou `--login google`; adicione `--remove-example` para começar sem a tela de exemplo).
+3. Rode `npm install`, depois `npm run dev`, e abra http://localhost:5173.
 
-Every option, the decisions behind the template and how to evolve it are in [TEMPLATE.md](TEMPLATE.md).
+Todas as opções, as decisões por trás do template e como evoluí-lo estão em [TEMPLATE.md](TEMPLATE.md).
 
-## The first minutes, with real output
+## Os primeiros minutos, com saída real
 
-What creating a project named `orders-web` looks like, and what the Functions answer. The output below was copied from real runs, with the cuts marked; your timings will differ, and `npm install` is left out because it only downloads packages.
+Como é criar um projeto chamado `orders-web`, e o que as Functions respondem. A saída abaixo foi copiada de execuções reais, com os cortes marcados; seus tempos serão diferentes, e o `npm install` foi omitido porque só baixa pacotes.
 
 <details>
-<summary>Create the project, run the checks and call the login Function</summary>
+<summary>Criar o projeto, rodar as verificações e chamar a Function de login</summary>
 
-**1. Create the project from the template**
+**1. Crie o projeto a partir do template**
 
 ```text
 $ npm run init -- --name orders-web --login password
@@ -75,7 +75,7 @@ and CLOUDFLARE_API_TOKEN as a secret in the dev and prd GitHub environments, and
 the Pages project (docs/DEVELOPMENT.md, "Deployment").
 ```
 
-**2. Run the tests** (the list of files is cut)
+**2. Rode os testes** (a lista de arquivos foi cortada)
 
 ```text
 $ npm run test:run
@@ -85,9 +85,9 @@ $ npm run test:run
    Duration  7.50s (transform 2.13s, setup 722ms, import 6.60s, tests 8.61s, environment 18.92s)
 ```
 
-Among them, `tests/contract/` runs the real Functions against the fake API, with no mock: the login, the rotation of the refresh token (a replaced token ends the whole session), logout from every device and the example resource.
+Entre eles, o `tests/contract/` roda as Functions reais contra a API falsa, sem mock: o login, a rotação do refresh token (um token substituído encerra a sessão inteira), o logout de todos os dispositivos e o recurso de exemplo.
 
-**3. Build** (the list of fonts is cut)
+**3. Build** (a lista de fontes foi cortada)
 
 ```text
 $ npm run build
@@ -95,7 +95,7 @@ $ npm run build
 ✓ built in 584ms
 ```
 
-**4. Call the login Function** (with `npm run dev:api` and `npm run dev:functions` running, in the template itself, so the header carries its name, `my-web-app`; in a project it is the name of the project; the values of the cookies are cut)
+**4. Chame a Function de login** (com `npm run dev:api` e `npm run dev:functions` rodando, no próprio template, então o header leva o nome dele, `my-web-app`; em um projeto é o nome do projeto; os valores dos cookies foram cortados)
 
 ```text
 $ curl -si -X POST http://localhost:8788/api/auth/login \
@@ -111,7 +111,7 @@ Set-Cookie: __Host-app_rt=session-….…; Path=/; Max-Age=2592000; HttpOnly; Se
 {"expiresIn":900}
 ```
 
-The tokens are in the cookies and the body has none: JavaScript in the page can never read them. The same request without the `X-Requested-With` header (what a form on another site would send) is refused:
+Os tokens estão nos cookies e o body não tem nenhum: o JavaScript da página nunca consegue lê-los. A mesma requisição sem o header `X-Requested-With` (o que um formulário em outro site enviaria) é recusada:
 
 ```text
 HTTP/1.1 403 Forbidden
@@ -123,7 +123,7 @@ Cache-Control: no-store
 
 </details>
 
-## How a request flows
+## Como uma requisição flui
 
 ```mermaid
 flowchart LR
@@ -133,19 +133,19 @@ flowchart LR
   spa -. "one refresh at a time" .-> fn
 ```
 
-The browser only talks to its own origin, so there is no CORS. An expired access token (`401 AUTH_TOKEN_EXPIRED`) makes the client refresh once and retry; any other `401` ends the session, and a `503` never does.
+O navegador só conversa com a própria origem, então não há CORS. Um token de acesso expirado (`401 AUTH_TOKEN_EXPIRED`) faz o client renovar uma vez e tentar de novo; qualquer outro `401` encerra a sessão, e um `503` nunca encerra.
 
-## Design notes
+## Notas de design
 
-| Read | To learn |
+| Leia | Para aprender |
 |---|---|
-| [docs/adr/](docs/adr/README.md) | Why each foundation was chosen, the alternatives, and what it costs |
-| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | What the Functions expect from the API, route by route |
-| [docs/SECURITY.md](docs/SECURITY.md) | The rules for a repository that may be public, and what the design does not give you |
-| [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) | The threats, the mitigation of each, the test that proves it, and the residual risks |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The session, the screens, the data layer and the folders |
+| [docs/adr/](docs/adr/README.md) | Por que cada fundação foi escolhida, as alternativas e o que ela custa |
+| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | O que as Functions esperam da API, rota por rota |
+| [docs/SECURITY.md](docs/SECURITY.md) | As regras para um repositório que pode ser público, e o que o design não garante |
+| [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) | As ameaças, a mitigação de cada uma, o teste que a prova e os riscos residuais |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | A sessão, as telas, a camada de dados e as pastas |
 
-## What is inside
+## O que há dentro
 
 ```
 functions/api/   the Pages Functions: login or Google start/exchange, refresh, logout, and the proxy
@@ -156,30 +156,30 @@ tests/           bff (mocked fetch), contract (against the fake API), repo (guar
 docs/            architecture, conventions, development guide, API contract, security, decision records
 ```
 
-| Concern | Choice |
+| Preocupação | Escolha |
 |---|---|
-| Runtime | Cloudflare Pages: static files and Functions on one origin |
-| Browser | React 19, React Router 8, TanStack Query 5, Tailwind 4, Vite 8 |
-| Language | TypeScript, ready for 6 |
-| Tests | Vitest, Testing Library (jsdom), Playwright |
+| Runtime | Cloudflare Pages: arquivos estáticos e Functions em uma única origem |
+| Navegador | React 19, React Router 8, TanStack Query 5, Tailwind 4, Vite 8 |
+| Linguagem | TypeScript, pronto para a 6 |
+| Testes | Vitest, Testing Library (jsdom), Playwright |
 | CI/CD | GitHub Actions, `wrangler pages deploy`, Dependabot, CodeQL |
 
 ---
 
-*Below is the README every new project starts with; `npm run init` replaces everything above this line.*
+*Abaixo está o README com o qual todo projeto novo começa; `npm run init` substitui tudo que está acima desta linha.*
 
 <!-- @template:only:end -->
 # My Web App
 
-> One sentence about what this app does. Replace this line.
+> Uma frase sobre o que este app faz. Substitua esta linha.
 
-A React app that signs users in and talks to an API through a backend for the frontend on Cloudflare Pages Functions. The tokens live in HttpOnly cookies and are never exposed to JavaScript.
+Um app React que autentica usuários e conversa com uma API por meio de um backend for the frontend nas Cloudflare Pages Functions. Os tokens vivem em cookies HttpOnly e nunca são expostos ao JavaScript.
 
 **Stack:** TypeScript · React 19 · Vite · Tailwind 4 · TanStack Query · React Router · Cloudflare Pages Functions · Vitest.
 
-## Quick Start
+## Início rápido
 
-Requirements: Node.js 24 (see `.nvmrc`) and npm. Nothing else: in development the app talks to the fake API of this repository.
+Requisitos: Node.js 24 (veja `.nvmrc`) e npm. Nada além disso: em desenvolvimento o app conversa com a API falsa deste repositório.
 
 ```bash
 npm install
@@ -189,19 +189,19 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173.
-Sign in with `demo@example.com` and `demo-password`. <!-- @template:login-password:line -->
-The fake sign-in service signs in the demo user at once. <!-- @template:login-google:line -->
+Abra http://localhost:5173.
+Entre com `demo@example.com` e `demo-password`. <!-- @template:login-password:line -->
+O serviço de login falso autentica o usuário de demonstração na hora. <!-- @template:login-google:line -->
 
-`npm run dev` starts the fake API (4010), the Functions (8788) and Vite (5173). When you have an API, set `API_URL` and `API_KEY` in `.dev.vars`: [docs/API-CONTRACT.md](docs/API-CONTRACT.md) lists what it has to provide, and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#3-connect-your-api) has the steps.
+O `npm run dev` inicia a API falsa (4010), as Functions (8788) e o Vite (5173). Quando você tiver uma API, defina `API_URL` e `API_KEY` no `.dev.vars`: o [docs/API-CONTRACT.md](docs/API-CONTRACT.md) lista o que ela precisa fornecer, e o [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#3-conectar-a-sua-api) traz os passos.
 
 ## Git hooks
 
-Versioned hooks in `.githooks/` block direct commits to `main` and `develop`, and pushes that update or delete them. `npm install` enables them by pointing `core.hooksPath` at that folder. To enable them by hand, run `git config core.hooksPath .githooks`.
+Hooks versionados em `.githooks/` bloqueiam commits diretos em `main` e `develop`, e pushes que atualizam ou apagam essas branches. O `npm install` os ativa apontando `core.hooksPath` para essa pasta. Para ativá-los manualmente, rode `git config core.hooksPath .githooks`.
 
-They are a local guard rail: `--no-verify` skips them. Branch protection on the remote is the real barrier.
+Eles são uma proteção local: `--no-verify` os ignora. A proteção de branch no remoto é a barreira de verdade.
 
-## Checks
+## Verificações
 
 ```bash
 npm run lint
@@ -219,25 +219,25 @@ npm run test:run
 npm run build
 ```
 
-CI runs the same checks on pull requests to `develop` and `main`, and before every deploy.
+O CI executa as mesmas verificações em pull requests para `develop` e `main`, e antes de todo deploy.
 
-## Deployment
+## Deploy
 
-A push to `develop` deploys the preview `develop.<project>.pages.dev`; a push to `main` deploys production (GitHub Actions and `wrangler pages deploy`). The Cloudflare project, the GitHub environments, the variables and the secrets are listed in [docs/DEVELOPMENT.md §7](docs/DEVELOPMENT.md#7-deployment).
+Um push para `develop` publica o preview `develop.<project>.pages.dev`; um push para `main` publica a produção (GitHub Actions e `wrangler pages deploy`). O projeto da Cloudflare, os environments do GitHub, as variáveis e os secrets estão listados em [docs/DEVELOPMENT.md §7](docs/DEVELOPMENT.md#7-deploy).
 
-## Documentation
+## Documentação
 
-| Document | Purpose |
+| Documento | Finalidade |
 |---|---|
-| [AGENTS.md](AGENTS.md) | How an AI agent operates in this repository. `CLAUDE.md` imports it. |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the app is built today. |
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, commands, step-by-step guides and pitfalls. |
-| [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | The rules new code follows. |
-| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | What the Functions expect from the API. |
-| [docs/SECURITY.md](docs/SECURITY.md) | The security rules of the repository and of the app. |
-| [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) | The threats, their mitigations and the residual risks. |
+| [AGENTS.md](AGENTS.md) | Como um agente de IA opera neste repositório. O `CLAUDE.md` o importa. |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Como o app é construído hoje. |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Configuração, comandos, guias passo a passo e armadilhas. |
+| [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | As regras que o código novo segue. |
+| [docs/API-CONTRACT.md](docs/API-CONTRACT.md) | O que as Functions esperam da API. |
+| [docs/SECURITY.md](docs/SECURITY.md) | As regras de segurança do repositório e do app. |
+| [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md) | As ameaças, suas mitigações e os riscos residuais. |
 | [docs/adr/](docs/adr/README.md) | Architecture decision records. |
 
-## License
+## Licença
 
 [MIT](LICENSE)

@@ -1,132 +1,132 @@
-# Development guide
+# Guia de desenvolvimento
 
-How to work in this repository: setup, commands, step-by-step guides and the pitfalls found on the way. The rules for new code are in [CONVENTIONS.md](CONVENTIONS.md).
+Como trabalhar neste repositório: setup, comandos, guias passo a passo e as armadilhas encontradas no caminho. As regras para código novo estão em [CONVENTIONS.md](CONVENTIONS.md).
 
 ## 1. Setup
 
-Requirements: **Node.js 24** (see `.nvmrc`) and npm. Nothing else: the API the app talks to in development is the fake one of this repository.
+Requisitos: **Node.js 24** (veja o `.nvmrc`) e npm. Nada mais: a API com a qual o app conversa em desenvolvimento é a falsa deste repositório.
 
 ```bash
 npm install
 npm run dev
 ```
 
-`npm run dev` starts three processes, with colored prefixes, and stops all of them when one fails:
+O `npm run dev` inicia três processos, com prefixos coloridos, e encerra todos quando um falha:
 
-| Prefix | Process | Port | What it is |
+| Prefixo | Processo | Porta | O que é |
 |---|---|---|---|
-| `api` | `node mock-api/server.mjs` | 4010 | The fake API ([ADR 0005](adr/0005-fake-api.md)) |
-| `bff` | `wrangler pages dev public` | 8788 | The Functions, run the way Cloudflare runs them |
-| `web` | `vite` | 5173 | The app. It proxies `/api` to the Functions |
+| `api` | `node mock-api/server.mjs` | 4010 | A API falsa ([ADR 0005](adr/0005-fake-api.md)) |
+| `bff` | `wrangler pages dev public` | 8788 | As Functions, rodando do jeito que a Cloudflare as roda |
+| `web` | `vite` | 5173 | O app. Ele faz proxy de `/api` para as Functions |
 
-Open **http://localhost:5173** (not `127.0.0.1`, and not port 8788). <!-- @template:login-password:line -->
-Sign in with `demo@example.com` and `demo-password`. <!-- @template:login-password:line -->
-The fake sign-in service signs in the demo user at once, with no Google involved. <!-- @template:login-google:line -->
+Abra **http://localhost:5173** (não `127.0.0.1`, e não a porta 8788). <!-- @template:login-password:line -->
+Faça login com `demo@example.com` e `demo-password`. <!-- @template:login-password:line -->
+O serviço de login falso autentica o usuário de demonstração na hora, sem o Google. <!-- @template:login-google:line -->
 
-The Functions read `.dev.vars` **when they start**; restart `npm run dev` after changing it. `npm run init` creates it from `.dev.vars.example` with a random `API_KEY`, which the fake API reads from the same file.
+As Functions leem o `.dev.vars` **quando iniciam**; reinicie o `npm run dev` depois de alterá-lo. O `npm run init` o cria a partir do `.dev.vars.example` com uma `API_KEY` aleatória, que a API falsa lê do mesmo arquivo.
 
-To see the session renew itself, give the fake API a short access token and run the other two processes in other terminals: `MOCK_ACCESS_TTL_SECONDS=20 npm run dev:api` in a POSIX shell, or `$env:MOCK_ACCESS_TTL_SECONDS = 20; npm run dev:api` in PowerShell. `MOCK_REFRESH_DELAY_MS` makes the answer of a refresh slow, so two refreshes at once overlap (the end-to-end tests use it).
+Para ver a sessão se renovar sozinha, dê à API falsa um token de acesso curto e rode os outros dois processos em outros terminais: `MOCK_ACCESS_TTL_SECONDS=20 npm run dev:api` em um shell POSIX, ou `$env:MOCK_ACCESS_TTL_SECONDS = 20; npm run dev:api` no PowerShell. O `MOCK_REFRESH_DELAY_MS` deixa a resposta de um refresh lenta, para que dois refreshes ao mesmo tempo se sobreponham (os testes ponta a ponta o usam).
 
-## 2. Commands
+## 2. Comandos
 
-| Command | What it does |
+| Comando | O que faz |
 |---|---|
-| `npm run dev` | The fake API, the Functions and Vite together |
-| `npm run dev:api`, `dev:functions`, `dev:web` | One of the three |
-| `npm run lint` | ESLint, no errors and no warnings |
-| `npm run check:ts` | `tsc -b` over the three TypeScript projects |
-| `npm run test:run` | Every unit, component and contract test once. `npm run test` starts watch mode |
-| `npm run test:e2e` | The app in a real browser (Playwright). Needs Chrome and the ports 4010 and 8788 free. `E2E_FIREFOX=1` adds Firefox for the session and security specs, after `npx playwright install firefox` (a download); the CI runs it as its own job |
-| `npm run build` | `tsc -b` and `vite build`, into `dist/` |
-| `npm run preview` | Builds, then serves `dist/` with the Functions on port 8788 |
+| `npm run dev` | A API falsa, as Functions e o Vite juntos |
+| `npm run dev:api`, `dev:functions`, `dev:web` | Um dos três |
+| `npm run lint` | ESLint, sem erros e sem avisos |
+| `npm run check:ts` | `tsc -b` nos três projetos TypeScript |
+| `npm run test:run` | Todo teste unitário, de componente e de contrato uma vez. O `npm run test` inicia o modo watch |
+| `npm run test:e2e` | O app em um navegador real (Playwright). Precisa do Chrome e das portas 4010 e 8788 livres. O `E2E_FIREFOX=1` adiciona o Firefox para as specs de sessão e segurança, depois de `npx playwright install firefox` (um download); o CI o roda como um job próprio |
+| `npm run build` | `tsc -b` e `vite build`, para `dist/` |
+| `npm run preview` | Faz o build e depois serve o `dist/` com as Functions na porta 8788 |
 
-Before reporting a change as done: `lint`, `check:ts`, `test:run`, `build`. For a visible change, open it in the browser too, at 375, 768 and 1024 px wide: the page itself must not scroll sideways (only a table may, inside its card).
+Antes de reportar uma mudança como concluída: `lint`, `check:ts`, `test:run`, `build`. Para uma mudança visível, abra-a também no navegador, com 375, 768 e 1024 px de largura: a própria página não pode rolar para os lados (só uma tabela pode, dentro do seu card).
 
-## 3. Connect your API
+## 3. Conectar a sua API
 
-1. Read [API-CONTRACT.md](API-CONTRACT.md): it lists what the Functions expect.
-2. Set `API_URL` (with the version path) and `API_KEY` in `.dev.vars`, and restart `npm run dev:functions`.
-   - For the Google login, also set `AUTH_PUBLIC_URL` and `AUTH_CLIENT_ID`, and register `http://localhost:5173/auth/callback` as a redirect URL of the client at the sign-in service. <!-- @template:login-google:line -->
-3. Replace the routes of the proxy allowlist (`server/routes.ts`) and the resource modules (`src/api/`) with those of your API. A path that is not in the allowlist answers `404`.
-4. If the API has no `GET /auth/me`, change `src/auth/probe.ts` to use a cheap authenticated call.
-5. Stop the fake API (`dev:api`) and, when nothing needs it, delete `mock-api/`, `tests/contract/` and the script. Keep them while they are useful as a test double.
+1. Leia o [API-CONTRACT.md](API-CONTRACT.md): ele lista o que as Functions esperam.
+2. Defina `API_URL` (com o path de versão) e `API_KEY` no `.dev.vars`, e reinicie o `npm run dev:functions`.
+   - Para o login do Google, defina também `AUTH_PUBLIC_URL` e `AUTH_CLIENT_ID`, e registre `http://localhost:5173/auth/callback` como uma URL de redirecionamento do client no serviço de login. <!-- @template:login-google:line -->
+3. Troque as rotas da allowlist do proxy (`server/routes.ts`) e os módulos de recurso (`src/api/`) pelos da sua API. Um path que não está na allowlist responde `404`.
+4. Se a API não tem `GET /auth/me`, mude o `src/auth/probe.ts` para usar uma chamada autenticada barata.
+5. Pare a API falsa (`dev:api`) e, quando nada mais precisar dela, apague o `mock-api/`, o `tests/contract/` e o script. Mantenha-os enquanto forem úteis como um test double.
 
-The development API may lack a route that exists only in a branch of your API. To test it before the deploy, point `API_URL` to your local API and restart the Functions. Never keep a copy of `.dev.vars` in the project (a backup, for example): it holds secrets, and git ignores only the file with that exact name.
+A API de desenvolvimento pode não ter uma rota que existe apenas em uma branch da sua API. Para testá-la antes do deploy, aponte o `API_URL` para a sua API local e reinicie as Functions. Nunca mantenha uma cópia do `.dev.vars` no projeto (um backup, por exemplo): ele guarda segredos, e o git ignora apenas o arquivo com esse nome exato.
 
-## 4. Add a screen
+## 4. Adicionar uma tela
 
-Use the example screen as the model (`src/pages/examples/`, `src/api/examples.ts`, `src/i18n/messages/examples.ts`).
+Use a tela de exemplo como modelo (`src/pages/examples/`, `src/api/examples.ts`, `src/i18n/messages/examples.ts`).
 
-1. **The API module.** `src/api/<resource>.ts`: the types of the API and `createResource({ key, path, orderBy })`. A resource whose routes differ writes its own calls.
-2. **The proxy.** Add the route, with its methods, to `ALLOWED_ROUTES` in `server/routes.ts`, and a case to `tests/bff/routes.spec.ts` (and to the fake API, if you keep it).
-3. **The texts.** `src/i18n/messages/<resource>.ts` with both languages, registered in `src/i18n/messages.ts`.
-4. **The rules.** The limits of the API in `src/lib/validation.ts`.
-5. **The screen.** `src/pages/<resource>/<Resource>Page.tsx` and its form dialog, with `PagedListScreen`, `FormDialog`, `ConfirmDialog` and the toast.
-6. **The route and the menu.** A route in `src/App.tsx` and an item in `src/layout/nav-items.ts`.
-7. **The tests.** A component test of the flows (see `ExamplesPage.spec.tsx`): list, empty, error, create with a validation error, edit, delete.
+1. **O módulo de API.** `src/api/<resource>.ts`: os tipos da API e `createResource({ key, path, orderBy })`. Um recurso cujas rotas diferem escreve as suas próprias chamadas.
+2. **O proxy.** Adicione a rota, com os seus métodos, ao `ALLOWED_ROUTES` em `server/routes.ts`, e um caso ao `tests/bff/routes.spec.ts` (e à API falsa, se você a mantiver).
+3. **Os textos.** `src/i18n/messages/<resource>.ts` com os dois idiomas, registrado em `src/i18n/messages.ts`.
+4. **As regras.** Os limites da API em `src/lib/validation.ts`.
+5. **A tela.** `src/pages/<resource>/<Resource>Page.tsx` e o seu diálogo de formulário, com `PagedListScreen`, `FormDialog`, `ConfirmDialog` e o toast.
+6. **A rota e o menu.** Uma rota em `src/App.tsx` e um item em `src/layout/nav-items.ts`.
+7. **Os testes.** Um teste de componente dos fluxos (veja o `ExamplesPage.spec.tsx`): lista, vazio, erro, criar com um erro de validação, editar, excluir.
 
-## 5. Add a language
+## 5. Adicionar um idioma
 
-1. Add the code to `Language` and `LANGUAGES` in `src/i18n/language.ts`.
-2. The compiler lists every `defineMessages` call that misses it. Write the texts.
-3. `src/i18n/i18n.spec.ts` checks that the languages have the same keys and placeholders.
+1. Adicione o código a `Language` e `LANGUAGES` em `src/i18n/language.ts`.
+2. O compilador lista toda chamada de `defineMessages` que o omite. Escreva os textos.
+3. O `src/i18n/i18n.spec.ts` confere que os idiomas têm as mesmas chaves e placeholders.
 
-## 6. Tests
+## 6. Testes
 
-| Kind | Where | What it covers |
+| Tipo | Onde | O que cobre |
 |---|---|---|
-| Logic | `src/**/*.spec.ts` | The HTTP client, the resource builder, the session check, the idle rule, the dictionary |
-| Components | `src/**/*.spec.tsx` | The login page, the dialogs, the pagination, the example screen, the provider of the session. Testing Library in jsdom |
-| Functions | `tests/bff/` | Each Function and the proxy, with a mocked `fetch` |
-| Contract | `tests/contract/` | The real Functions against the fake API, with no mock: the whole session, the rotation and the replay, the example resource |
-| Repository | `tests/repo/` | Secrets stay out of git, examples hold placeholders, the CSP keeps each directive to the own origin, the workflow keeps its protections |
-| End to end | `e2e/` | The build served by the Functions with the real headers, driven by a real browser: the login, the session renewing itself, two tabs refreshing at once, a logout without a connection, the CSP, the cookies, the layout on three widths, the example screen |
+| Lógica | `src/**/*.spec.ts` | O client HTTP, o construtor de recursos, a verificação de sessão, a regra de inatividade, o dicionário |
+| Componentes | `src/**/*.spec.tsx` | A página de login, os diálogos, a paginação, a tela de exemplo, o provider da sessão. Testing Library em jsdom |
+| Functions | `tests/bff/` | Cada Function e o proxy, com um `fetch` mockado |
+| Contrato | `tests/contract/` | As Functions reais contra a API falsa, sem mock: a sessão inteira, a rotação e o replay, o recurso de exemplo |
+| Repositório | `tests/repo/` | Segredos ficam fora do git, os exemplos guardam placeholders, a CSP mantém cada diretiva na própria origem, o workflow mantém as suas proteções |
+| Ponta a ponta | `e2e/` | O build servido pelas Functions com os headers reais, conduzido por um navegador real: o login, a sessão se renovando sozinha, duas abas fazendo refresh ao mesmo tempo, um logout sem conexão, a CSP, os cookies, o layout em três larguras, a tela de exemplo |
 
-The tests use invented data only.
+Os testes usam apenas dados inventados.
 
-### End-to-end tests (Playwright)
+### Testes ponta a ponta (Playwright)
 
-`npm run test:e2e` builds the app, serves it with the Functions the way Cloudflare does (the headers of `public/_headers` included) next to the fake API, and drives it with a real browser. It uses the browser installed on the machine, so nothing is downloaded: Chrome by default, which the GitHub runners have; `E2E_CHANNEL=msedge npm run test:e2e` uses Edge, and `E2E_CHANNEL=chromium` the one that `npx playwright install chromium` downloads. A fresh checkout gets a `.dev.vars` from the example, with placeholders.
+O `npm run test:e2e` compila o app, o serve com as Functions do jeito que a Cloudflare faz (os headers do `public/_headers` incluídos) ao lado da API falsa, e o conduz com um navegador real. Ele usa o navegador instalado na máquina, então nada é baixado: o Chrome por padrão, que os runners do GitHub têm; o `E2E_CHANNEL=msedge npm run test:e2e` usa o Edge, e o `E2E_CHANNEL=chromium` usa o que o `npx playwright install chromium` baixa. Um checkout novo ganha um `.dev.vars` a partir do exemplo, com placeholders.
 
-- Stop `npm run dev` first: the tests start the fake API with a **4 second access token** and a **slow refresh** (`playwright.config.ts`), and reuse a server that already listens on 4010 or 8788, which would not have them.
-- The tests share the state of the fake API, so they run one at a time. A test makes its own data (a name with the time in it) and does not depend on another test.
-- The two-tabs test is the one that proves the lock between tabs ([ADR 0003](adr/0003-one-refresh-at-a-time.md)): with the lock removed from `refreshSession` it fails. The test of a logout during a slow refresh does the same for `logout` and `logoutAll`. Do the same experiment when you change that code.
-- A failed run keeps its screenshot and trace in `test-results/`, and the CI uploads them: `npx playwright show-trace <trace.zip>`.
+- Pare o `npm run dev` primeiro: os testes iniciam a API falsa com um **token de acesso de 4 segundos** e um **refresh lento** (`playwright.config.ts`), e reaproveitam um servidor que já escute em 4010 ou 8788, que não teria essas configurações.
+- Os testes compartilham o estado da API falsa, então rodam um de cada vez. Um teste cria os próprios dados (um nome com a hora nele) e não depende de outro teste.
+- O teste das duas abas é o que prova o lock entre abas ([ADR 0003](adr/0003-one-refresh-at-a-time.md)): com o lock removido do `refreshSession` ele falha. O teste de um logout durante um refresh lento faz o mesmo para `logout` e `logoutAll`. Faça o mesmo experimento quando mudar esse código.
+- Uma execução que falha guarda o screenshot e o trace em `test-results/`, e o CI os envia: `npx playwright show-trace <trace.zip>`.
 
-### End-to-end check against your API
+### Verificação ponta a ponta contra a sua API
 
-The automated tests use the fake API. Before a release, or after a change that touches the contract, check the app against the real **development** API, by hand: sign in, open every section, create, edit and delete a record, sign out, and let the access token expire (or shorten its lifetime in the API) to see the refresh. The browser console must show no errors other than the `401` of the session check before the login, and no Content-Security-Policy violation. Logging in and every write go to the development database: say so before running it, and delete the records you create.
+Os testes automatizados usam a API falsa. Antes de um release, ou depois de uma mudança que toque o contrato, confira o app à mão contra a API real de **desenvolvimento**: faça login, abra cada seção, crie, edite e exclua um registro, saia, e deixe o token de acesso expirar (ou encurte o tempo de vida dele na API) para ver o refresh. O console do navegador não deve mostrar erros além do `401` da verificação de sessão antes do login, e nenhuma violação da Content-Security-Policy. Fazer login e toda escrita vão para o banco de desenvolvimento: avise antes de rodar, e apague os registros que criar.
 
-## 7. Deployment
+## 7. Deploy
 
-A push to `develop` deploys the preview `develop.<project>.pages.dev`; a push to `main` deploys production. Both run `validate` first. Pull requests run `validate` and `audit` only.
+Um push para `develop` implanta o preview `develop.<project>.pages.dev`; um push para `main` implanta a produção. Os dois rodam o `validate` primeiro. Os pull requests rodam apenas `validate` e `audit`.
 
-One-time setup:
+Configuração única:
 
-1. **Cloudflare.** Create a Pages project by **Direct Upload** (the deploy is made by `wrangler` from GitHub Actions). Set the variables of the Functions in the project, for **Production** and for **Preview**: `API_URL` and `API_KEY` (as an *encrypted* secret). The preview and production environments can point to different APIs.
-   - For the Google login, also `AUTH_PUBLIC_URL` and `AUTH_CLIENT_ID`. <!-- @template:login-google:line -->
-2. **Cloudflare API token** with the permission *Cloudflare Pages: Edit* on this one account. One per environment if you want to revoke them independently.
-3. **GitHub environments** `dev` and `prd`, each with the variables `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_PAGES_PROJECT` and the secret `CLOUDFLARE_API_TOKEN`. Add required reviewers to `prd`.
-4. **Branches** `develop` and `main`, protected: require a pull request and the `validate` check. Feature branches go into `develop` by pull request, then `develop` into `main`, always with a merge commit.
+1. **Cloudflare.** Crie um projeto Pages por **Direct Upload** (o deploy é feito pelo `wrangler` a partir do GitHub Actions). Defina as variáveis das Functions no projeto, para **Production** e para **Preview**: `API_URL` e `API_KEY` (como um secret *criptografado*). Os environments de preview e de produção podem apontar para APIs diferentes.
+   - Para o login do Google, também `AUTH_PUBLIC_URL` e `AUTH_CLIENT_ID`. <!-- @template:login-google:line -->
+2. **Token da API da Cloudflare** com a permissão *Cloudflare Pages: Edit* nesta única conta. Um por environment se você quiser revogá-los de forma independente.
+3. **Environments do GitHub** `dev` e `prd`, cada um com as variáveis `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_PAGES_PROJECT` e o secret `CLOUDFLARE_API_TOKEN`. Adicione required reviewers ao `prd`.
+4. **Branches** `develop` e `main`, protegidas: exija um pull request e o check `validate`. As branches de feature entram em `develop` por pull request, depois `develop` em `main`, sempre com um merge commit.
 <!-- @template:login-google:start -->
-5. **The sign-in service** must list `https://<project>.pages.dev/auth/callback`, the preview address and your own domain, if any, as redirect URLs of the client, exactly.
+5. **O serviço de login** deve listar `https://<project>.pages.dev/auth/callback`, o endereço do preview e o seu próprio domínio, se houver, como URLs de redirecionamento do client, exatamente.
 <!-- @template:login-google:end -->
 
-The settings that only the owner can turn on in GitHub are in [SECURITY.md](SECURITY.md).
+As configurações que apenas a pessoa dona pode ativar no GitHub estão em [SECURITY.md](SECURITY.md).
 
-## 8. Common pitfalls
+## 8. Armadilhas comuns
 
-1. **A file in `functions/` is a route.** Never put a test, a helper or a type file there: Pages will publish it. Shared code lives in `server/`.
-2. **`wrangler pages dev` reads `.dev.vars` only when it starts.** Restart it after a change. It also reads a `.dev.vars` in the folder it is run from, so to run the Functions against a fake API for a smoke test, copy `functions`, `server` and `public` to a folder outside the project and pass placeholder values with `--binding NAME=placeholder`.
-3. **Windows: stopping the npm process can leave `wrangler` and `workerd.exe` running on port 8788.** Killing `workerd` is not enough, because its parent `node` process starts it again: end the `node` process of `wrangler` first (find it by `wrangler` and its port in the command line), then its `workerd` children. Do not stop every `workerd`, which would also stop servers you run for other projects. Check that the ports are free.
-4. **Ports.** Before starting a server, check what already listens on 4010, 5173 and 8788. Vite uses `strictPort`, so it fails instead of picking another port.
-5. **Open the app on `localhost:5173`.** The cookies depend on the host: `127.0.0.1` is another site.
-   - The redirect URL registered for the Google login must match the address exactly, so use the same host there. <!-- @template:login-google:line -->
-6. **`CF-Connecting-IP` exists only behind Cloudflare.** Locally the fake API sees no IP. Never read `X-Forwarded-For`: the browser can write it.
-7. **The CSP is part of the build.** A script from a CDN, a font from Google Fonts or a `style="…"` in markup is blocked in production (and in `npm run preview`) even though it works in `npm run dev`. Check a visible change in the preview too. See [ADR 0004](adr/0004-strict-content-security-policy.md).
-8. **Lock file.** Make `package-lock.json` on Linux, where the CI runs. A lock file made on Windows can fail `npm ci` in the Linux CI with `Missing: … from lock file`: the optional WebAssembly packages of Tailwind and rolldown need `@emnapi/*` at the top level, and npm on Windows nests them or drops them. Every `npm install` or `npm uninstall` on Windows can undo a fix, so repeat the recipe after each change of a dependency. Regenerate the lock from a copy that holds only `package.json` and `package-lock.json`: `docker run --rm -v <copy>:/work -w /work node:24-slim npm install --package-lock-only`, then `npm ci --dry-run` in the same container (in Git Bash, set `MSYS_NO_PATHCONV=1`). Do not rebuild the lock from scratch on Windows. Pulling the image is a download: do it deliberately. Dependabot runs on Linux, so its pull requests are safe.
-9. **A `503` is not a session problem.** The API being down must never log the user out: only `401` with a code that ends the session does.
-10. **TypeScript is on `~5.9.3`.** The configuration is ready for 6 (no `baseUrl`, relative `paths`) and the type check passes on 6.0.3. `typescript-eslint` supports up to `<6.1.0`, so do not go past 6.0 until it does.
-11. **Safari does not keep `Secure` cookies on `http://localhost`.** Chrome, Edge and Firefox treat `localhost` as a secure context and do; in Safari the login seems to work and the session never starts. Use another browser for local work, or serve the app over HTTPS.
-12. **The end-to-end tests need the ports 4010 and 8788.** They reuse a server that is already there, and the one you run with `npm run dev` has a long access token and a fast refresh, so the session tests fail against it. Stop it first.
-13. **The code of the Google login works once, and React runs effects twice in development.** `CallbackPage` guards the exchange with a ref. Do not remove it. <!-- @template:login-google:line -->
+1. **Um arquivo em `functions/` é uma rota.** Nunca coloque ali um teste, um helper ou um arquivo de tipos: o Pages o publicará. O código compartilhado fica em `server/`.
+2. **O `wrangler pages dev` lê o `.dev.vars` apenas quando inicia.** Reinicie-o depois de uma mudança. Ele também lê um `.dev.vars` na pasta de onde é executado, então, para rodar as Functions contra uma API falsa em um smoke test, copie `functions`, `server` e `public` para uma pasta fora do projeto e passe valores placeholder com `--binding NAME=placeholder`.
+3. **Windows: parar o processo do npm pode deixar o `wrangler` e o `workerd.exe` rodando na porta 8788.** Encerrar o `workerd` não basta, porque o processo `node` pai o inicia de novo: encerre primeiro o processo `node` do `wrangler` (ache-o por `wrangler` e pela porta na linha de comando), depois os `workerd` filhos dele. Não encerre todo `workerd`, o que também pararia servidores que você roda para outros projetos. Confira que as portas estão livres.
+4. **Portas.** Antes de iniciar um servidor, veja o que já escuta em 4010, 5173 e 8788. O Vite usa `strictPort`, então falha em vez de escolher outra porta.
+5. **Abra o app em `localhost:5173`.** Os cookies dependem do host: `127.0.0.1` é outro site.
+   - A URL de redirecionamento registrada para o login do Google precisa bater exatamente com o endereço, então use o mesmo host ali. <!-- @template:login-google:line -->
+6. **O `CF-Connecting-IP` existe apenas atrás da Cloudflare.** Localmente a API falsa não vê IP nenhum. Nunca leia o `X-Forwarded-For`: o navegador pode escrevê-lo.
+7. **A CSP faz parte do build.** Um script de uma CDN, uma fonte do Google Fonts ou um `style="…"` no markup é bloqueado em produção (e no `npm run preview`) mesmo funcionando no `npm run dev`. Confira uma mudança visível também no preview. Veja o [ADR 0004](adr/0004-strict-content-security-policy.md).
+8. **Lock file.** Gere o `package-lock.json` no Linux, onde o CI roda. Um lock file feito no Windows pode fazer o `npm ci` falhar no CI Linux com `Missing: … from lock file`: os pacotes opcionais de WebAssembly do Tailwind e do rolldown precisam do `@emnapi/*` no nível superior, e o npm no Windows os aninha ou os descarta. Todo `npm install` ou `npm uninstall` no Windows pode desfazer uma correção, então repita a receita depois de cada mudança de dependência. Regenere o lock a partir de uma cópia que contenha apenas o `package.json` e o `package-lock.json`: `docker run --rm -v <copy>:/work -w /work node:24-slim npm install --package-lock-only`, depois `npm ci --dry-run` no mesmo container (no Git Bash, defina `MSYS_NO_PATHCONV=1`). Não reconstrua o lock do zero no Windows. Baixar a imagem é um download: faça-o deliberadamente. O Dependabot roda no Linux, então os pull requests dele são seguros.
+9. **Um `503` não é um problema de sessão.** A API fora do ar nunca deve deslogar o usuário: apenas um `401` com um código que encerra a sessão faz isso.
+10. **O TypeScript está em `~5.9.3`.** A configuração está pronta para a 6 (sem `baseUrl`, `paths` relativos) e a checagem de tipos passa na 6.0.3. O `typescript-eslint` suporta até `<6.1.0`, então não passe da 6.0 até que ele passe.
+11. **O Safari não mantém cookies `Secure` em `http://localhost`.** Chrome, Edge e Firefox tratam o `localhost` como um contexto seguro e os mantêm; no Safari o login parece funcionar e a sessão nunca começa. Use outro navegador no trabalho local, ou sirva o app por HTTPS.
+12. **Os testes ponta a ponta precisam das portas 4010 e 8788.** Eles reaproveitam um servidor que já esteja ali, e o que você roda com o `npm run dev` tem um token de acesso longo e um refresh rápido, então os testes de sessão falham contra ele. Pare-o primeiro.
+13. **O code do login do Google funciona uma vez, e o React roda os efeitos duas vezes em desenvolvimento.** O `CallbackPage` protege a troca com uma ref. Não a remova. <!-- @template:login-google:line -->

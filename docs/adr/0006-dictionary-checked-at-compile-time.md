@@ -1,25 +1,25 @@
-# 0006. A dictionary checked at compile time instead of an i18n library
+# 0006. Um dicionário verificado em tempo de compilação em vez de uma biblioteca de i18n
 
-- **Status:** Accepted
-- **Date:** 2026-11-23
+- **Status:** Aceito
+- **Data:** 2026-11-23
 
-## Context
+## Contexto
 
-The interface is available in two languages, and one of the apps the template came from grew a dictionary of hundreds of texts. The common failure of translated apps is a text that exists in one language and is missing, or has different placeholders, in the other, and that nobody sees until a user does.
+A interface está disponível em dois idiomas, e um dos apps de onde o template veio cresceu um dicionário de centenas de textos. A falha comum de apps traduzidos é um texto que existe em um idioma e está ausente, ou tem placeholders diferentes, no outro, e que ninguém vê até que um usuário veja.
 
-## Decision
+## Decisão
 
-The dictionary is plain TypeScript: each area of the app has a file (`src/i18n/messages/*.ts`) that writes **both languages at once** with `defineMessages`, which infers the keys from both objects, so a key that exists in one language and not in the other is a compile error. `t(key, params)` replaces `{placeholders}`; `tx` does the same for a text that holds elements. A test checks that both languages have the same placeholders and that no text is empty. The provider chooses the language (the one saved in this browser, else the one of the browser, else English) and keeps the `lang` of the page.
+O dicionário é TypeScript puro: cada área do app tem um arquivo (`src/i18n/messages/*.ts`) que escreve **os dois idiomas de uma vez** com o `defineMessages`, que infere as chaves a partir dos dois objetos, então uma chave que existe em um idioma e não no outro é um erro de compilação. O `t(key, params)` substitui os `{placeholders}`; o `tx` faz o mesmo para um texto que contém elementos. Um teste confere que os dois idiomas têm os mesmos placeholders e que nenhum texto está vazio. O provider escolhe o idioma (o salvo neste navegador, senão o do navegador, senão o inglês) e mantém o `lang` da página.
 
-## Alternatives considered
+## Alternativas consideradas
 
-- **`react-i18next`, `react-intl` or `lingui`.** Mature, with plurals, ICU messages and extraction tools. They add a dependency, a loading step for catalogs and keys that are strings, which the compiler cannot check. They are the right choice when translators work in other tools, or when there are many languages.
-- **JSON files per language.** Easy for translators, but the compiler cannot tell that a key is missing, and a typo in a key is found at run time.
-- **No i18n, English only.** The simplest. Adding a second language to an app with texts spread over every component is a large, error-prone change.
+- **`react-i18next`, `react-intl` ou `lingui`.** Maduras, com plurais, mensagens ICU e ferramentas de extração. Adicionam uma dependência, uma etapa de carregamento de catálogos e chaves que são strings, que o compilador não consegue verificar. São a escolha certa quando tradutores trabalham em outras ferramentas, ou quando há muitos idiomas.
+- **Arquivos JSON por idioma.** Fáceis para tradutores, mas o compilador não percebe que uma chave está ausente, e um erro de digitação em uma chave só aparece em runtime.
+- **Sem i18n, apenas inglês.** O mais simples. Adicionar um segundo idioma a um app com textos espalhados por todo componente é uma mudança grande e sujeita a erros.
 
-## Consequences
+## Consequências
 
-- Adding a language is a new column in every `defineMessages` call, and the compiler lists the places that miss it.
-- Plurals are written as two keys (`.one`, `.other`) chosen by the screen. For a language with more forms, switch to `Intl.PluralRules` in one helper.
-- Numbers and dates go through `useFormat()`, which uses `Intl` with the language of the user; never format them by hand.
-- Messages that come from the API are never shown: the app maps each error code to a text of its own (`src/i18n/messages/errors.ts`), so the language of the user is the language of the error.
+- Adicionar um idioma é uma nova coluna em toda chamada de `defineMessages`, e o compilador lista os lugares que a omitem.
+- Os plurais são escritos como duas chaves (`.one`, `.other`) escolhidas pela tela. Para um idioma com mais formas, troque por `Intl.PluralRules` em um helper.
+- Números e datas passam pelo `useFormat()`, que usa `Intl` com o idioma do usuário; nunca os formate à mão.
+- As mensagens que vêm da API nunca são mostradas: o app mapeia cada código de erro para um texto próprio (`src/i18n/messages/errors.ts`), então o idioma do usuário é o idioma do erro.

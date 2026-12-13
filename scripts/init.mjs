@@ -274,7 +274,7 @@ function main() {
     '',
     'Before the first deploy: create the Pages project, set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_PAGES_PROJECT as variables',
     'and CLOUDFLARE_API_TOKEN as a secret in the dev and prd GitHub environments, and set the variables of the Functions in',
-    'the Pages project (docs/DEVELOPMENT.md, "Deployment").',
+    'the Pages project (docs/DEVELOPMENT.md, "Deploy").',
     '',
   ].join('\n'));
 }

@@ -1,26 +1,26 @@
-# 0005. A fake API for development, tests and CI
+# 0005. Uma API falsa para desenvolvimento, testes e CI
 
-- **Status:** Accepted
-- **Date:** 2026-11-23
+- **Status:** Aceito
+- **Data:** 2026-11-23
 
-## Context
+## Contexto
 
-The apps the template came from develop against a real API on a remote environment, with real logins. A template cannot: whoever opens it has no such API, and a public repository must not hold addresses or credentials. Tests of the Functions with a mocked `fetch` prove that the code does what the author thought the API does, which is not the same as proving that they agree.
+Os apps de onde o template veio desenvolvem contra uma API real em um environment remoto, com logins reais. Um template não pode: quem o abre não tem essa API, e um repositório público não deve guardar endereços nem credenciais. Testes das Functions com um `fetch` mockado provam que o código faz o que o autor pensou que a API faz, o que não é o mesmo que provar que os dois concordam.
 
-## Decision
+## Decisão
 
-`mock-api/` is an HTTP server in plain Node, with no dependencies, that implements the contract of [API-CONTRACT.md](../API-CONTRACT.md) in memory: the login, the refresh with rotation and reuse detection, the logout, `GET /auth/me` and the example resource, with the same error bodies as the API template. `npm run dev` starts it with the Functions and Vite, and `tests/contract/` runs the real Functions against it, with no mock, in the normal test run and in CI.
+O `mock-api/` é um servidor HTTP em Node puro, sem dependências, que implementa em memória o contrato do [API-CONTRACT.md](../API-CONTRACT.md): o login, o refresh com rotação e detecção de reuso, o logout, o `GET /auth/me` e o recurso de exemplo, com os mesmos corpos de erro do template de API. O `npm run dev` o inicia com as Functions e o Vite, e o `tests/contract/` roda as Functions reais contra ele, sem mock, na execução normal de testes e no CI.
 
-## Alternatives considered
+## Alternativas consideradas
 
-- **Require a real API.** Nothing to maintain here, but nobody can run the template, and CI cannot test the flows end to end.
-- **A mock server library** (MSW, json-server, a Prism mock of an OpenAPI file). Less code to write, one more dependency to keep up, and none of them models rotation with reuse detection or PKCE without more code than the fake itself.
-- **Mocked `fetch` in the tests only.** Kept, for the details of each Function (`tests/bff/`), but it cannot tell when the contract and the code drifted.
-- **Extend the API template with a login.** It would make the two templates a pair. It is a large piece of work with its own design choices (users, hashing, sessions), so it was left for later.
+- **Exigir uma API real.** Nada para manter aqui, mas ninguém consegue rodar o template, e o CI não consegue testar os fluxos de ponta a ponta.
+- **Uma biblioteca de servidor mock** (MSW, json-server, um mock do Prism a partir de um arquivo OpenAPI). Menos código para escrever, mais uma dependência para manter, e nenhuma delas modela a rotação com detecção de reuso nem o PKCE sem mais código do que a própria API falsa.
+- **Apenas `fetch` mockado nos testes.** Mantido, para os detalhes de cada Function (`tests/bff/`), mas não consegue dizer quando o contrato e o código se afastaram.
+- **Estender o template de API com um login.** Faria dos dois templates um par. É um trabalho grande, com escolhas de design próprias (usuários, hashing, sessões), então foi deixado para depois.
 
-## Consequences
+## Consequências
 
-- The template runs one minute after `npm install`, without any account.
-- The contract is written in three places (the document, the fake and the Functions). `tests/contract/` fails when the fake and the Functions disagree; the document is kept in step by reading.
-- The fake is not secure and is not a model of your API. It has one demo user and keeps everything in memory. It must never face the internet, and it is deleted or left behind when the real API is connected.
-- Passing the contract test does not prove your real API behaves like the fake. Run the manual end-to-end check against it before a release ([DEVELOPMENT.md](../DEVELOPMENT.md)).
+- O template roda um minuto depois do `npm install`, sem nenhuma conta.
+- O contrato está escrito em três lugares (o documento, a API falsa e as Functions). O `tests/contract/` falha quando a API falsa e as Functions discordam; o documento é mantido em sincronia por leitura.
+- A API falsa não é segura e não é um modelo da sua API. Ela tem um usuário de demonstração e guarda tudo na memória. Ela nunca deve ficar exposta à internet, e é apagada ou deixada de lado quando a API real é conectada.
+- Passar no teste de contrato não prova que a sua API real se comporta como a falsa. Rode a verificação manual de ponta a ponta contra ela antes de um release ([DEVELOPMENT.md](../DEVELOPMENT.md)).
