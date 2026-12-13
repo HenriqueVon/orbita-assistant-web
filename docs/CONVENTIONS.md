@@ -89,7 +89,7 @@ Este documento responde a uma pergunta: **quando eu escrevo código novo neste r
 **MUST**
 - Todo texto da interface vem do dicionário em `src/i18n/messages/` (`useT()`), escrito uma vez para os dois idiomas com o `defineMessages`. **Nunca escreva um texto da interface em um componente.**
 - Números e datas passam pelo `useFormat()`.
-- Código, comentários, mensagens de commit e pull requests são em inglês. A documentação (os arquivos `.md`) é em português, com os termos técnicos mantidos em inglês.
+- Código e comentários são em inglês. A documentação (os arquivos `.md`), as mensagens de commit e os pull requests são em português, com o prefixo do conventional commits (`docs:`, `feat:`, `fix:`) e os termos técnicos mantidos em inglês.
 
 **SHOULD**
 - Um arquivo de dicionário por tela ou grupo de telas, registrado em `src/i18n/messages.ts`.

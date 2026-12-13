@@ -28,6 +28,7 @@
 - [ ] Um novo path de API foi adicionado à allowlist de propósito, com um teste
 - [ ] Os textos da interface estão nos dois idiomas do dicionário
 - [ ] Uma mudança visível foi conferida no navegador em uma largura de celular e uma de desktop
+- [ ] Documentação de produto no `orbita-product-docs` atualizada (link no PR), ou nenhum documento precisou mudar (diga por quê)
 - [ ] Nenhum segredo, host real, id real ou dado pessoal no diff nem neste texto (este repositório pode ser público)
 
 ---
