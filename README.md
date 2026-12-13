@@ -195,6 +195,12 @@ The fake sign-in service signs in the demo user at once. <!-- @template:login-go
 
 `npm run dev` starts the fake API (4010), the Functions (8788) and Vite (5173). When you have an API, set `API_URL` and `API_KEY` in `.dev.vars`: [docs/API-CONTRACT.md](docs/API-CONTRACT.md) lists what it has to provide, and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#3-connect-your-api) has the steps.
 
+## Git hooks
+
+Versioned hooks in `.githooks/` block direct commits to `main` and `develop`, and pushes that update or delete them. `npm install` enables them by pointing `core.hooksPath` at that folder. To enable them by hand, run `git config core.hooksPath .githooks`.
+
+They are a local guard rail: `--no-verify` skips them. Branch protection on the remote is the real barrier.
+
 ## Checks
 
 ```bash
