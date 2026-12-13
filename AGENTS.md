@@ -94,6 +94,14 @@ Atualize apenas quando a mudança a alterar:
 
 Ao fim de uma tarefa, liste tudo que foi descoberto no caminho e em que a próxima sessão tropeçaria (uma pegadinha de ferramenta ou de deploy, uma regra que se mostrou necessária), e onde isso pertence: uma pegadinha vai para a seção 8 do `docs/DEVELOPMENT.md`. Se não houver nada, diga isso.
 
+### Documentação de produto
+
+A documentação de produto e de arquitetura da Órbita fica no repositório `orbita-product-docs`. Antes de dar uma mudança por concluída, verifique se ela altera comportamento, contrato, arquitetura, segurança, operação ou decisões do produto:
+
+- Se alterar, atualize o documento correspondente no `orbita-product-docs` no mesmo trabalho e cite o link no PR. Mapa: regra de produto, escopo ou requisito → `SDD.md` e `MATRIZ-REQUISITOS.md`; arquitetura e fluxo de requisição → `ARQUITETURA.md`; decisão nova ou revisada → um ADR em `decisoes/`; fluxos de Office e Dev → `FLUXOS.md`; roteamento e qualidade das respostas → `EVALS.md`; comandos de execução e demonstração → `DEMO.md`; prazo, ordem e cortes → `PLANO-4-DIAS.md` e `ROADMAP.md`.
+- Se não alterar, escreva no PR uma frase dizendo que nenhum documento de produto mudou.
+- Não edite o `orbita-product-docs` sem que o usuário peça ou aprove; proponha a mudança.
+
 ## 9. Git e publicação
 
 - **Antes de escrever qualquer código, verifique a branch atual (`git branch --show-current`). Ela deve ser `develop`.** Se não for, pare, reporte a branch e peça ao usuário para trocar. Não troque de branch, não faça pull nem crie branches por conta própria.
@@ -113,4 +121,5 @@ Ao fim de uma tarefa, liste tudo que foi descoberto no caminho e em que a próxi
 - [ ] lint · checagem de tipos · testes · build ok (resultados mostrados)
 - [ ] Diff revisado; sem arquivos não intencionais
 - [ ] Documentação atualizada apenas onde necessário; aprendizados listados com seu destino, ou "nada a registrar"
+- [ ] Documentação de produto (`orbita-product-docs`) verificada: atualizada, ou PR diz que nada mudou
 - [ ] Sem commit, sem push
