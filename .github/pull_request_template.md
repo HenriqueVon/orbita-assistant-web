@@ -1,37 +1,37 @@
-## Summary
+## Resumo
 
-<!-- Briefly describe the purpose of this pull request -->
+<!-- Descreva brevemente o objetivo deste pull request -->
 
 ---
 
-## Changes
+## Mudanças
 
-<!-- List the main changes introduced by this PR -->
+<!-- Liste as principais mudanças introduzidas por este PR -->
 -
 -
 
 ---
 
-## How to test
+## Como testar
 
-<!-- Provide clear steps to test this change locally -->
+<!-- Dê passos claros para testar esta mudança localmente -->
 1. `npm install`
-2. `npm run dev`, and open http://localhost:5173
+2. `npm run dev`, e abra http://localhost:5173
 3.
 
 ---
 
 ## Checklist
 
-- [ ] `npm run lint`, `npm run check:ts`, `npm run test:run` and `npm run build` pass
-- [ ] A new screen with a form or a flow has a component test; a change to a Function has a test in `tests/bff/` (and `tests/contract/` when the contract changed)
-- [ ] A new API path was added to the allowlist on purpose, with a test
-- [ ] Texts of the interface are in both languages of the dictionary
-- [ ] A visible change was checked in the browser on a phone and a desktop width
-- [ ] No secret, real host, real id or personal data in the diff or in this text (this repository may be public)
+- [ ] `npm run lint`, `npm run check:ts`, `npm run test:run` e `npm run build` passam
+- [ ] Uma tela nova com formulário ou fluxo tem um teste de componente; uma mudança em uma Function tem um teste em `tests/bff/` (e em `tests/contract/` quando o contrato mudou)
+- [ ] Um novo path de API foi adicionado à allowlist de propósito, com um teste
+- [ ] Os textos da interface estão nos dois idiomas do dicionário
+- [ ] Uma mudança visível foi conferida no navegador em uma largura de celular e uma de desktop
+- [ ] Nenhum segredo, host real, id real ou dado pessoal no diff nem neste texto (este repositório pode ser público)
 
 ---
 
-## Notes
+## Notas
 
-<!-- Additional context, technical decisions, trade-offs, or TODOs -->
+<!-- Contexto adicional, decisões técnicas, trade-offs ou TODOs -->

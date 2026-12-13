@@ -1,42 +1,42 @@
 # Changelog
 
-All notable changes to the template are recorded here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Projects created from the template do not inherit this file (`npm run init` deletes it).
+Todas as mudanças relevantes do template são registradas aqui, seguindo o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Os projetos criados a partir do template não herdam este arquivo (o `npm run init` o apaga).
 
-## [Unreleased]
+## [Não lançado]
 
-First version, extracted from two web apps of the same author.
+Primeira versão, extraída de dois apps web do mesmo autor.
 
-### Added
+### Adicionado
 
-- React 19 app with Vite, Tailwind 4, TanStack Query and React Router: a shell for the desktop and the phone, the session pages, and a reference `examples` screen with a paged list, create, edit and delete.
-- A backend for the frontend on Cloudflare Pages Functions: login or Google start and exchange, refresh, logout and logout from every device, and a proxy with an allowlist of paths and methods, a CSRF check, a timeout and the device of the browser forwarded to the API. Tokens live in `__Host-` HttpOnly cookies and are never exposed to JavaScript.
-- Two logins, chosen with `npm run init -- --login password|google`: email and password, or Google with PKCE and `state`.
-- A session with rotation of the refresh token, one refresh at a time across tabs, idle logout, logout on every tab and a check of who is signed in.
-- A fake API (`mock-api/`) that implements the contract of `docs/API-CONTRACT.md`, used by `npm run dev`, the tests and the CI.
-- English and Portuguese, with a dictionary the compiler checks.
-- A strict CSP with `'self'` in every directive and no inline code, and tests that fail if it is loosened.
-- Tests: the client, the resource builder, the session, the Functions with a mocked `fetch`, the Functions against the fake API with no mock, component tests in jsdom and guardrails for a repository that may be public.
-- GitHub Actions: `validate`, `audit`, deploy of `develop` (preview) and `main` (production) with `wrangler`; CodeQL; and a workflow that tests the `init` script in four combinations and runs the checks of each generated project, the end-to-end tests included. Dependabot.
-- `npm run init`, a dependency-free script that names a new project, picks the login and can remove the example.
-- `AGENTS.md` (imported by `CLAUDE.md`) and `docs/` with architecture, conventions, development guide, API contract, security rules and six decision records.
-- End-to-end tests in a real browser (`npm run test:e2e`, Playwright with the Chrome of the machine, so nothing is downloaded) against the build served by the Functions with the real headers and the fake API: the login, the session renewing itself, two tabs refreshing at once, a logout without a connection, the CSP, the cookies, the layout on three widths and the example screen. They run as their own CI job, which gates the deploy.
-- `docs/THREAT-MODEL.md`: the assets, the trust boundaries, sixteen threats with their mitigation and the test that proves it, the residual risks and what the API has to do.
-- `AGENTS.md`, the instructions for any AI coding agent; `CLAUDE.md` imports it, so there is one source.
-- `MOCK_REFRESH_DELAY_MS` for the fake API, to make two refreshes at once overlap.
-- The session and security specs also run in Firefox, as their own CI job that does not gate the deploy (`E2E_FIREFOX=1`; Firefox is downloaded). WebKit is not covered, and the threat model says why.
-- The API contract says that a logout ends the whole session of the token it receives, even a replaced one.
+- App React 19 com Vite, Tailwind 4, TanStack Query e React Router: um shell para o desktop e o celular, as páginas de sessão, e uma tela de referência `examples` com lista paginada, criação, edição e exclusão.
+- Um backend for the frontend nas Cloudflare Pages Functions: login ou início e troca do Google, refresh, logout e logout de todos os dispositivos, e um proxy com uma allowlist de paths e métodos, uma verificação de CSRF, um timeout e o dispositivo do navegador repassado à API. Os tokens vivem em cookies HttpOnly `__Host-` e nunca são expostos ao JavaScript.
+- Dois logins, escolhidos com `npm run init -- --login password|google`: e-mail e senha, ou Google com PKCE e `state`.
+- Uma sessão com rotação do refresh token, um refresh por vez entre abas, logout por inatividade, logout em todas as abas e uma verificação de quem está autenticado.
+- Uma API falsa (`mock-api/`) que implementa o contrato do `docs/API-CONTRACT.md`, usada pelo `npm run dev`, pelos testes e pelo CI.
+- Inglês e português, com um dicionário que o compilador verifica.
+- Uma CSP estrita com `'self'` em toda diretiva e sem código inline, e testes que falham se ela for afrouxada.
+- Testes: o client, o construtor de recursos, a sessão, as Functions com um `fetch` mockado, as Functions contra a API falsa sem mock, testes de componente em jsdom e guardrails para um repositório que pode ser público.
+- GitHub Actions: `validate`, `audit`, deploy de `develop` (preview) e `main` (produção) com o `wrangler`; CodeQL; e um workflow que testa o script `init` em quatro combinações e roda as verificações de cada projeto gerado, os testes ponta a ponta inclusive. Dependabot.
+- `npm run init`, um script sem dependências que dá nome a um projeto novo, escolhe o login e pode remover o exemplo.
+- `AGENTS.md` (importado pelo `CLAUDE.md`) e `docs/` com arquitetura, convenções, guia de desenvolvimento, contrato da API, regras de segurança e seis decision records.
+- Testes ponta a ponta em um navegador real (`npm run test:e2e`, Playwright com o Chrome da máquina, então nada é baixado) contra o build servido pelas Functions com os headers reais e a API falsa: o login, a sessão se renovando sozinha, duas abas fazendo refresh ao mesmo tempo, um logout sem conexão, a CSP, os cookies, o layout em três larguras e a tela de exemplo. Eles rodam como um job de CI próprio, que bloqueia o deploy.
+- `docs/THREAT-MODEL.md`: os ativos, as fronteiras de confiança, dezesseis ameaças com a sua mitigação e o teste que a prova, os riscos residuais e o que a API precisa fazer.
+- `AGENTS.md`, as instruções para qualquer agente de IA que programe; o `CLAUDE.md` o importa, então há uma única fonte.
+- `MOCK_REFRESH_DELAY_MS` para a API falsa, para fazer dois refreshes simultâneos se sobreporem.
+- As specs de sessão e segurança também rodam no Firefox, como um job de CI próprio que não bloqueia o deploy (`E2E_FIREFOX=1`; o Firefox é baixado). O WebKit não é coberto, e o modelo de ameaças diz por quê.
+- O contrato da API diz que um logout encerra a sessão inteira do token que recebe, mesmo um já substituído.
 
-### Changed
+### Alterado
 
-- The proxy allowlist ties the methods to each route (`server/routes.ts`): a read-only route is never forwarded a `DELETE`, and the `405` says what the route accepts. The proxy refuses a request body over 1 MiB with `413 PAYLOAD_TOO_LARGE` before calling the API. The login and the Google exchange, which anyone can reach, accept at most 16 KiB and answer the same `413`; before, they read the whole body.
-- The README and the API contract no longer say that "the contract cannot drift": the fake API and the Functions cannot drift apart without a test failing, but nothing checks the API of a project.
-- The documents say "no token exposed to JavaScript" instead of "no token in the browser", which was not precise: the tokens are in the browser, in cookies that scripts cannot read. They also say that HttpOnly does not stop a script from making requests as the user.
+- A allowlist do proxy amarra os métodos a cada rota (`server/routes.ts`): uma rota somente de leitura nunca recebe um `DELETE` repassado, e o `405` diz o que a rota aceita. O proxy recusa um body de requisição acima de 1 MiB com `413 PAYLOAD_TOO_LARGE` antes de chamar a API. O login e a troca do Google, que qualquer pessoa pode acessar, aceitam no máximo 16 KiB e respondem o mesmo `413`; antes, eles liam o body inteiro.
+- O README e o contrato da API não dizem mais que "o contrato não pode se desviar": a API falsa e as Functions não conseguem se afastar sem que um teste falhe, mas nada verifica a API de um projeto.
+- Os documentos dizem "nenhum token exposto ao JavaScript" em vez de "nenhum token no navegador", o que não era preciso: os tokens estão no navegador, em cookies que scripts não conseguem ler. Eles também dizem que o HttpOnly não impede que um script faça requisições como o usuário.
 
-### Fixed
+### Corrigido
 
-- A logout that does not reach the Functions (no connection) no longer shows the login page while the cookies are still valid, which a reload would bypass: the session is kept and the app says so. The idle logout closes the screen anyway and sends the logout when the app opens again.
-- The threat model of a generated project no longer carries the threat of the login it does not have (the Google flow or brute force of the password), nor the files and tests of the other login. The numbers do not change, so a generated table skips one. The `Test the init script` workflow checks it.
-- A logout that crossed a refresh in progress could leave new cookies in the browser, set by the late answer of the refresh after the logout cleared them. The logout and the logout from every device now take the same lock as the refresh.
-- The README said React Router 7 after the dependency moved to 8.
+- Um logout que não chega às Functions (sem conexão) não mostra mais a página de login enquanto os cookies ainda são válidos, o que um reload contornaria: a sessão é mantida e o app diz isso. O logout por inatividade fecha a tela de qualquer forma e envia o logout quando o app abre de novo.
+- O modelo de ameaças de um projeto gerado não carrega mais a ameaça do login que ele não tem (o fluxo do Google ou a força bruta da senha), nem os arquivos e testes do outro login. Os números não mudam, então uma tabela gerada pula um. O workflow `Test the init script` verifica isso.
+- Um logout que cruzava um refresh em andamento podia deixar cookies novos no navegador, definidos pela resposta tardia do refresh depois que o logout os limpou. O logout e o logout de todos os dispositivos agora usam o mesmo lock do refresh.
+- O README dizia React Router 7 depois que a dependência passou para a 8.
 
-[Unreleased]: https://github.com/HenriqueVon/template-react-bff-cloudflare/commits/main
+[Não lançado]: https://github.com/HenriqueVon/template-react-bff-cloudflare/commits/main

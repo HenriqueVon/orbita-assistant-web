@@ -115,7 +115,7 @@ jobs:
               echo "::error::Code of the password login is left in a project with the Google login"
               failed=1
             fi
-            if grep -n -i -E "brute force|LoginPage\.spec" docs/THREAT-MODEL.md ; then
+            if grep -n -i -E "brute force|força bruta|LoginPage\.spec" docs/THREAT-MODEL.md ; then
               echo "::error::The threat model of a project with the Google login mentions the password login"
               failed=1
             fi

@@ -1,7 +1,13 @@
-# My Web App — Claude Instructions
+# My Web App — Instruções para o Claude
 
 @AGENTS.md
 
 ## Claude Code
 
-The rules for every agent are in [AGENTS.md](AGENTS.md), imported above: read them first, and put a rule there when it is not specific to Claude Code, so the other agents get it too. This file holds only what is specific to Claude Code. Nothing is yet.
+As regras para todo agente estão no [AGENTS.md](AGENTS.md), importado acima: leia-as primeiro, e coloque uma regra lá quando ela não for específica do Claude Code, para que os outros agentes também a recebam. Este arquivo contém apenas o que é específico do Claude Code.
+
+## Modelo e esforço
+
+- No início de cada tarefa nova, diga em uma linha o modelo e o nível de esforço que melhor se encaixam nela, e explique por que esse modelo é o mais adequado em comparação com as alternativas (por exemplo: "Sonnet, esforço baixo: atualização mecânica de documentação; o raciocínio mais profundo do Opus aumentaria o custo sem melhorar o resultado").
+- Se o modelo ou o esforço recomendado for diferente do da sessão atual, não comece a tarefa: peça ao usuário que troque e encerre o turno. Quando o usuário responder, confirme a troca lendo o modelo e o esforço da sessão atual (ferramenta de informações da sessão, `get_session` com `"self"`), reporte o resultado e só então comece a tarefa. Se a sessão ainda estiver diferente, diga isso e peça de novo.
+- Reavalie se a tarefa se mostrar mais difícil ou mais fácil do que o estimado, e peça a troca de novo da mesma forma.
