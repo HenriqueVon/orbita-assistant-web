@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "prepare": "node scripts/setup-hooks.mjs",
     "init": "node scripts/init.mjs",
     "dev": "concurrently --kill-others-on-fail --names api,bff,web --prefix-colors gray,blue,green \"npm:dev:api\" \"npm:dev:functions\" \"npm:dev:web\"",
     "dev:web": "vite",
