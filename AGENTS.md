@@ -54,7 +54,7 @@ Siga o [docs/CONVENTIONS.md](docs/CONVENTIONS.md). As que vale lembrar:
 - **Erros:** as mensagens vêm de `errorMessage` (`src/lib/errors.ts`), pelo código de erro da API. Um `503` não é um problema de sessão.
 - **Validação:** verifique no navegador as mesmas regras que a API verifica, para que as mensagens estejam no idioma do usuário. A API as verifica de novo.
 - **Ações destrutivas:** use um diálogo de confirmação que diga o que acontece e com o quê.
-- **Idioma:** todo texto da interface vem do dicionário em `src/i18n/messages/` (`useT()`), escrito uma vez para os dois idiomas. Nunca escreva um texto da interface em um componente. Números e datas passam pelo `useFormat()`. Código e comentários são em inglês; a documentação é em português.
+- **Idioma:** todo texto da interface vem do dicionário em `src/i18n/messages/` (`useT()`), escrito uma vez para os dois idiomas. Nunca escreva um texto da interface em um componente. Números e datas passam pelo `useFormat()`. Código e comentários são em inglês; a documentação, as mensagens de commit e os PRs são em português.
 - **Estilo:** cores e tamanhos vêm dos tokens em `src/index.css`. Sem atributo `style` no markup, sem script inline, sem host externo: a CSP os proíbe.
 - **Simplicidade:** escreva código simples para a próxima pessoa desenvolvedora. Nenhuma dependência, abstração ou biblioteca de estado nova sem necessidade demonstrada.
 
