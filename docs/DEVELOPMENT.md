@@ -63,7 +63,7 @@ A API de desenvolvimento pode não ter uma rota que existe apenas em uma branch 
 
 ## 4. Adicionar uma tela
 
-Use a tela de exemplo como modelo (`src/pages/examples/`, `src/api/examples.ts`, `src/i18n/messages/examples.ts`).
+Use a tela do Office como modelo para uma tela de pedido (`src/pages/OfficePage.tsx`, `src/pages/ai/AiRequestScreen.tsx`, `src/api/ai.ts`, `src/i18n/messages/assistant.ts`), e a de Auditoria para uma lista que carrega mais (`src/pages/AuditPage.tsx`, `src/api/audit.ts`).
 
 1. **O módulo de API.** `src/api/<resource>.ts`: os tipos da API e `createResource({ key, path, orderBy })`. Um recurso cujas rotas diferem escreve as suas próprias chamadas.
 2. **O proxy.** Adicione a rota, com os seus métodos, ao `ALLOWED_ROUTES` em `server/routes.ts`, e um caso ao `tests/bff/routes.spec.ts` (e à API falsa, se você a mantiver).
@@ -71,7 +71,7 @@ Use a tela de exemplo como modelo (`src/pages/examples/`, `src/api/examples.ts`,
 4. **As regras.** Os limites da API em `src/lib/validation.ts`.
 5. **A tela.** `src/pages/<resource>/<Resource>Page.tsx` e o seu diálogo de formulário, com `PagedListScreen`, `FormDialog`, `ConfirmDialog` e o toast.
 6. **A rota e o menu.** Uma rota em `src/App.tsx` e um item em `src/layout/nav-items.ts`.
-7. **Os testes.** Um teste de componente dos fluxos (veja o `ExamplesPage.spec.tsx`): lista, vazio, erro, criar com um erro de validação, editar, excluir.
+7. **Os testes.** Um teste de componente dos fluxos (veja o `OfficePage.spec.tsx` e o `AuditPage.spec.tsx`, com o `fetch` simulado por `stubApi` em `src/pages/test-support.tsx`): carregando, vazio, erro, uma resposta de bloqueio e o acesso por papel.
 
 ## 5. Adicionar um idioma
 
@@ -84,9 +84,9 @@ Use a tela de exemplo como modelo (`src/pages/examples/`, `src/api/examples.ts`,
 | Tipo | Onde | O que cobre |
 |---|---|---|
 | Lógica | `src/**/*.spec.ts` | O client HTTP, o construtor de recursos, a verificação de sessão, a regra de inatividade, o dicionário |
-| Componentes | `src/**/*.spec.tsx` | A página de login, os diálogos, a paginação, a tela de exemplo, o provider da sessão. Testing Library em jsdom |
+| Componentes | `src/**/*.spec.tsx` | A página de login, os diálogos, a paginação, as telas de Office, Dev e Auditoria, o provider da sessão. Testing Library em jsdom |
 | Functions | `tests/bff/` | Cada Function e o proxy, com um `fetch` mockado |
-| Contrato | `tests/contract/` | As Functions reais contra a API falsa, sem mock: a sessão inteira, a rotação e o replay, o recurso de exemplo |
+| Contrato | `tests/contract/` | As Functions reais contra a API falsa, sem mock: a sessão inteira, a rotação e o replay, os pedidos à IA, o orçamento e a auditoria |
 | Repositório | `tests/repo/` | Segredos ficam fora do git, os exemplos guardam placeholders, a CSP mantém cada diretiva na própria origem, o workflow mantém as suas proteções |
 | Ponta a ponta | `e2e/` | O build servido pelas Functions com os headers reais, conduzido por um navegador real: o login, a sessão se renovando sozinha, duas abas fazendo refresh ao mesmo tempo, um logout sem conexão, a CSP, os cookies, o layout em três larguras, a tela de exemplo |
 
@@ -132,3 +132,6 @@ As configurações que apenas a pessoa dona pode ativar no GitHub estão em [SEC
 10. **O TypeScript está em `~5.9.3`.** A configuração está pronta para a 6 (sem `baseUrl`, `paths` relativos) e a checagem de tipos passa na 6.0.3. O `typescript-eslint` suporta até `<6.1.0`, então não passe da 6.0 até que ele passe.
 11. **O Safari não mantém cookies `Secure` em `http://localhost`.** Chrome, Edge e Firefox tratam o `localhost` como um contexto seguro e os mantêm; no Safari o login parece funcionar e a sessão nunca começa. Use outro navegador no trabalho local, ou sirva o app por HTTPS.
 12. **Os testes ponta a ponta precisam das portas 4010 e 8788.** Eles reaproveitam um servidor que já esteja ali, e o que você roda com o `npm run dev` tem um token de acesso longo e um refresh rápido, então os testes de sessão falham contra ele. Pare-o primeiro.
+13. **O proxy codifica cada segmento do path, e a query vem da URL.** Um `?` escrito dentro de um segmento (`params.path = ['audit-logs?status=X']`) vira parte da rota, não casa com a allowlist e responde `404`. Em um teste das Functions, passe os segmentos em `params.path` e a query na URL do `Request`; o `tests/contract/` tem o `trail()` como exemplo.
+14. **Um código de erro conhecido vence a mensagem do status.** O `errorMessage` (`src/lib/errors.ts`) olha o código antes do status: sem isso, o `429 BUDGET_EXCEEDED` apareceria como "muitas tentativas". Ao acrescentar um código ao `ERROR_CODES`, confira que o texto serve a qualquer status com que a API possa devolvê-lo.
+15. **O motivo e a resposta simulada vêm do Gateway e aparecem em quatro lugares.** O texto sai do `ModelRouterService` e do `ModelAdapterService` do Gateway e é copiado na API falsa (`mock-api/app.mjs`), nos testes de página (`OfficePage.spec.tsx` e `DevPage.spec.tsx`) e no teste de contrato (`tests/contract/bff-against-fake-api.spec.ts`). Mudar a frase em um lugar sem os outros quebra testes, e a tela não traduz esses dois campos: ela os mostra como chegam.

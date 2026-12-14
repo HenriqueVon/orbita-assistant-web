@@ -11,6 +11,18 @@ describe('the routes the proxy forwards', () => {
     expect(methodsOf('auth/me')).toEqual(['GET']);
   });
 
+  it('should forward a request to the AI with POST, the budgets and the audit trail with GET, and nothing else', () => {
+    expect(methodsOf('ai/requests')).toEqual(['POST']);
+    expect(methodsOf('ai/budgets')).toEqual(['GET']);
+    expect(methodsOf('audit-logs')).toEqual(['GET']);
+  });
+
+  it('should not forward a path under them, so a longer path cannot reach another route of the API', () => {
+    for (const path of ['ai', 'ai/requests/1', 'ai/budgets/team', 'audit-logs/1', 'audit-logs/export']) {
+      expect(methodsOf(path), path).toBeUndefined();
+    }
+  });
+
   it('should not forward the session routes, which have their own functions', () => {
     for (const path of ['auth/login', 'auth/refresh', 'auth/logout', 'auth/logout-all', 'auth/exchange', 'auth/exchange-code', 'auth/google/start']) {
       expect(methodsOf(path), path).toBeUndefined();

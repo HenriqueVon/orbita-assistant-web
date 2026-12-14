@@ -6,9 +6,10 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/client';
 import { AuthContext, type AuthContextValue, type AuthState } from '@/auth/auth-context';
+import { testUser } from '@/auth/test-user';
 import { LoginPage } from './LoginPage';
 
-const user = { id: 'user-1', name: 'Example Person', email: 'person@example.com' };
+const user = testUser();
 
 function renderLogin(state: AuthState, entry: string | { pathname: string; state: unknown } = '/login') {
   const login = vi.fn<AuthContextValue['login']>();

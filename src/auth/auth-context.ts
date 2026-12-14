@@ -4,7 +4,20 @@ import { createContext, useContext } from 'react';
 export type SessionNotice = 'expired' | 'idle' | 'login_failed';
 
 // Who is signed in, from GET /auth/me.
-export type User = { id: string; name: string; email: string };
+export type UserRole = 'MEMBER' | 'TENANT_ADMIN';
+
+export type UserTeam = { id: string; name: string };
+
+export type User = {
+  id     : string;
+  name   : string;
+  email  : string;
+  // A TENANT_ADMIN reads the audit trail of the tenant; a MEMBER does not.
+  role   : UserRole;
+  tenant : { id: string; name: string };
+  // The teams the user belongs to: the only ones a request can be made for.
+  teams  : UserTeam[];
+};
 
 export type AuthState =
   | { status: 'loading' }

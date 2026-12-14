@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 const CONTROL = 'w-full rounded-lg border bg-surface-container-lowest px-4 py-2.5 text-body-md text-on-surface transition-colors placeholder:text-outline focus:border-primary disabled:opacity-60';
 
@@ -49,6 +49,24 @@ export function TextAreaField({ label, error, hint, className = '', ...props }: 
         className={`${CONTROL} ${error ? 'border-error' : 'border-outline-variant/60'} ${className}`}
         {...props}
       />
+    </Field>
+  );
+}
+
+export function SelectField({ label, error, hint, className = '', children, ...props }: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
+  const id = useId();
+
+  return (
+    <Field id={id} label={label} error={error} hint={hint}>
+      <select
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? `${id}-message` : undefined}
+        className={`${CONTROL} ${error ? 'border-error' : 'border-outline-variant/60'} ${className}`}
+        {...props}
+      >
+        {children}
+      </select>
     </Field>
   );
 }

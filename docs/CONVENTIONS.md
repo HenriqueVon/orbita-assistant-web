@@ -48,7 +48,7 @@ Este documento responde a uma pergunta: **quando eu escrevo código novo neste r
 - O código das Functions em `functions/` (as rotas) e `server/` (o que elas compartilham). **Testes e helpers nunca vão em `functions/`**: todo arquivo ali vira uma rota.
 
 **SHOULD**
-- Nomeie os arquivos pelo que guardam: `ExamplesPage.tsx`, `ExampleFormDialog.tsx`, `examples.ts`, `use-list-view.ts` (hooks e módulos que não são componentes em kebab-case).
+- Nomeie os arquivos pelo que guardam: `OfficePage.tsx`, `AiRequestScreen.tsx`, `ai.ts`, `use-list-view.ts` (hooks e módulos que não são componentes em kebab-case).
 
 ---
 
@@ -70,7 +70,7 @@ Este documento responde a uma pergunta: **quando eu escrevo código novo neste r
 ## 5. Telas e formulários
 
 **MUST**
-- Use `PagedListScreen`, `FormDialog`, `ConfirmDialog` e o toast (`useToast`) para uma tela de CRUD, como o `ExamplesPage` faz.
+- Use `PagedListScreen`, `FormDialog`, `ConfirmDialog` e o toast (`useToast`) para uma tela de CRUD; as telas de Office, Dev e Auditoria não têm CRUD e usam o formulário e a tabela próprios.
 - Verifique os campos com o `src/lib/validation.ts`, com os limites da API, antes de enviar. Mova o foco para o primeiro campo com erro (o `FormDialog` faz isso).
 - Envie apenas os campos que mudaram em uma edição (`changedFields`).
 - Explique um `409` pela operação (`saveErrorMessage`): "já existe" ao criar e atualizar, "em uso" ao excluir.

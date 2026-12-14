@@ -1,6 +1,18 @@
 import type { Server } from 'node:http';
 
-export const DEMO_USER: { id: string; name: string; email: string; password: string };
+type DemoAccount = {
+  id       : string;
+  name     : string;
+  email    : string;
+  password : string;
+  role     : 'MEMBER' | 'TENANT_ADMIN';
+  tenant   : { id: string; name: string };
+  teams    : { id: string; name: string }[];
+};
+
+// The administrator of the demo tenant, and a member that cannot read the audit trail.
+export const DEMO_USER: DemoAccount;
+export const DEMO_MEMBER: DemoAccount;
 
 export type MockApiOptions = {
   // The x-api-key the fake API requires.

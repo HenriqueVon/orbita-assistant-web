@@ -30,14 +30,15 @@ export function errorMessage(error: unknown, t: Translate): string {
     return t('error.generic');
   }
 
+  // Before the status: a 429 of the budget says the budget is used up, not that there were too many attempts.
+  if (isKnownCode(error.code)) {
+    return t(`error.code.${error.code}`);
+  }
+
   if (error.status === 429) {
     return error.retryAfter
       ? t('error.tooManyAttempts', { wait: formatWait(error.retryAfter, t) })
       : t('error.tooManyRequests');
-  }
-
-  if (isKnownCode(error.code)) {
-    return t(`error.code.${error.code}`);
   }
 
   if (error.status === 400) {

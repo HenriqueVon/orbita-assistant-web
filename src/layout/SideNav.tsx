@@ -1,11 +1,13 @@
 import { NavLink } from 'react-router';
 import { APP_NAME } from '@/app-info';
 import { useT } from '@/i18n/i18n-context';
-import { NAV_ITEMS } from './nav-items';
+import { useUser } from '@/auth/auth-context';
+import { navItemsFor } from './nav-items';
 
 // The menu of the desktop: fixed on the left, hidden on the phone (BottomNav takes its place).
 export function SideNav() {
   const t = useT();
+  const user = useUser();
 
   return (
     <nav aria-label={t('nav.main')} className="fixed left-0 top-0 z-40 hidden h-full w-sidebar flex-col overflow-y-auto bg-primary py-6 md:flex">
@@ -20,7 +22,7 @@ export function SideNav() {
       </div>
 
       <ul className="flex flex-1 flex-col gap-1 px-2">
-        {NAV_ITEMS.map((item) => (
+        {navItemsFor(user.role).map((item) => (
           <li key={item.to}>
             <NavLink
               to={item.to}
