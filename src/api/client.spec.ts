@@ -2,14 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   apiRequest,
   ApiError,
-  // @template:login-google:start
-  exchangeCode,
-  // @template:login-google:end
   logout,
   logoutAll,
-  // @template:login-password:start
   login,
-  // @template:login-password:end
   refreshSession,
   setSessionExpiredHandler,
 } from './client';
@@ -47,7 +42,7 @@ describe('apiRequest', () => {
 
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/things?limit=20&offset=0');
-    expect((init?.headers as Record<string, string>)['X-Requested-With']).toBe('my-web-app');
+    expect((init?.headers as Record<string, string>)['X-Requested-With']).toBe('orbita-assistant-web');
     expect(init?.credentials).toBe('same-origin');
   });
 
@@ -226,7 +221,6 @@ describe('login and logout calls', () => {
     vi.unstubAllGlobals();
   });
 
-  // @template:login-password:start
   it('should post the credentials to the login, with the CSRF header', async () => {
     fetchMock.mockResolvedValue(json(200, { expiresIn: 900 }));
 
@@ -236,7 +230,7 @@ describe('login and logout calls', () => {
     expect(url).toBe('/api/auth/login');
     expect(init?.method).toBe('POST');
     expect(JSON.parse(init?.body as string)).toEqual({ email: 'person@example.com', password: 'placeholder-password' });
-    expect((init?.headers as Record<string, string>)['X-Requested-With']).toBe('my-web-app');
+    expect((init?.headers as Record<string, string>)['X-Requested-With']).toBe('orbita-assistant-web');
   });
 
   it('should throw the ApiError of a refused login, so the page can say why', async () => {
@@ -244,27 +238,7 @@ describe('login and logout calls', () => {
 
     await expect(login('person@example.com', 'wrong')).rejects.toMatchObject({ status: 401, code: 'AUTH_INVALID_CREDENTIALS' });
   });
-  // @template:login-password:end
 
-  // @template:login-google:start
-  it('should post the code and the state to the exchange, with the CSRF header and no verifier', async () => {
-    fetchMock.mockResolvedValue(json(200, { expiresIn: 900 }));
-
-    await exchangeCode('placeholder-code', 'placeholder-state');
-
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/auth/exchange');
-    expect(init?.method).toBe('POST');
-    expect(JSON.parse(init?.body as string)).toEqual({ code: 'placeholder-code', state: 'placeholder-state' });
-    expect((init?.headers as Record<string, string>)['X-Requested-With']).toBe('my-web-app');
-  });
-
-  it('should throw the ApiError of a refused exchange', async () => {
-    fetchMock.mockResolvedValue(json(401, { message: 'Invalid code', code: 'AUTH_CODE_INVALID' }));
-
-    await expect(exchangeCode('placeholder-code', 'placeholder-state')).rejects.toMatchObject({ status: 401, code: 'AUTH_CODE_INVALID' });
-  });
-  // @template:login-google:end
 
   it('should resolve when the Function answers 204 to the logout', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
@@ -354,7 +328,7 @@ describe('login and logout calls', () => {
       await logout();
       await refreshSession();
 
-      expect(request.mock.calls.map(([name]) => name)).toEqual(['my-web-app-refresh', 'my-web-app-refresh']);
+      expect(request.mock.calls.map(([name]) => name)).toEqual(['orbita-assistant-web-refresh', 'orbita-assistant-web-refresh']);
     });
   });
 });

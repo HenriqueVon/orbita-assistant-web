@@ -1,8 +1,5 @@
 import {
   LayoutDashboard,
-  // @template:example:start
-  Layers,
-  // @template:example:end
   type LucideIcon,
 } from 'lucide-react';
 import type { MessageKey } from '@/i18n/messages';
@@ -21,9 +18,6 @@ export type NavItem = {
 // has room for four sections; put the others without `mobile` and they open from "More".
 export const NAV_ITEMS: NavItem[] = [
   { to: '/', labelKey: 'nav.overview', icon: LayoutDashboard, mobile: true },
-  // @template:example:start
-  { to: '/examples', labelKey: 'nav.examples', icon: Layers, mobile: true },
-  // @template:example:end
 ];
 
 // The section of an address: the item whose path is the address or the start of it (/examples/new belongs to /examples).

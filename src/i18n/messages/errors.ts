@@ -7,13 +7,7 @@ export const errors = defineMessages({
     'error.code.AUTH_TOKEN_INVALID'   : 'Your session is no longer valid. Sign in again.',
     'error.code.AUTH_SESSION_REVOKED' : 'Your session was ended. Sign in again.',
     'error.code.AUTH_SESSION_MISSING' : 'You are not signed in.',
-    // @template:login-password:start
     'error.code.AUTH_INVALID_CREDENTIALS' : 'The email or the password is wrong.',
-    // @template:login-password:end
-    // @template:login-google:start
-    'error.code.AUTH_CODE_INVALID'    : 'The sign-in could not be completed. Try again.',
-    'error.code.LOGIN_STATE_INVALID'  : 'The sign-in expired or is invalid. Try again.',
-    // @template:login-google:end
     'error.code.FORBIDDEN'            : 'Your account has no access to this app.',
     'error.code.CSRF_REJECTED'        : 'The request was refused for security. Reload the page.',
     'error.code.API_UNAVAILABLE'      : 'Could not reach the server. Try again in a moment.',
@@ -39,13 +33,7 @@ export const errors = defineMessages({
     'error.code.AUTH_TOKEN_INVALID'   : 'Sua sessão não é mais válida. Entre de novo.',
     'error.code.AUTH_SESSION_REVOKED' : 'Sua sessão foi encerrada. Entre de novo.',
     'error.code.AUTH_SESSION_MISSING' : 'Você não está conectado.',
-    // @template:login-password:start
     'error.code.AUTH_INVALID_CREDENTIALS' : 'O email ou a senha está errado.',
-    // @template:login-password:end
-    // @template:login-google:start
-    'error.code.AUTH_CODE_INVALID'    : 'Não foi possível concluir o login. Tente de novo.',
-    'error.code.LOGIN_STATE_INVALID'  : 'O login expirou ou é inválido. Tente de novo.',
-    // @template:login-google:end
     'error.code.FORBIDDEN'            : 'Sua conta não tem acesso a este app.',
     'error.code.CSRF_REJECTED'        : 'A requisição foi recusada por segurança. Recarregue a página.',
     'error.code.API_UNAVAILABLE'      : 'Não foi possível falar com o servidor. Tente de novo em instantes.',
@@ -71,12 +59,7 @@ export const errors = defineMessages({
 // The codes that have a message of their own; any other code falls back to the one of its status.
 export const ERROR_CODES = [
   'AUTH_TOKEN_EXPIRED', 'AUTH_TOKEN_INVALID', 'AUTH_SESSION_REVOKED', 'AUTH_SESSION_MISSING',
-  // @template:login-password:start
   'AUTH_INVALID_CREDENTIALS',
-  // @template:login-password:end
-  // @template:login-google:start
-  'AUTH_CODE_INVALID', 'LOGIN_STATE_INVALID',
-  // @template:login-google:end
   'FORBIDDEN', 'CSRF_REJECTED', 'API_UNAVAILABLE', 'BFF_MISCONFIGURED', 'METHOD_NOT_ALLOWED', 'NETWORK_ERROR', 'NOT_FOUND',
   'CONFLICT', 'PAYLOAD_TOO_LARGE',
 ] as const;

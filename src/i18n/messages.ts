@@ -1,9 +1,6 @@
 import type { Language } from './language';
 import { common } from './messages/common';
 import { errors } from './messages/errors';
-// @template:example:start
-import { examples } from './messages/examples';
-// @template:example:end
 import { shell } from './messages/shell';
 import { validation } from './messages/validation';
 
@@ -12,18 +9,12 @@ import { validation } from './messages/validation';
 const areas = [
   common,
   errors,
-  // @template:example:start
-  examples,
-  // @template:example:end
   shell,
   validation,
 ];
 
 type Dictionary = typeof common['en']
   & typeof errors['en']
-  // @template:example:start
-  & typeof examples['en']
-  // @template:example:end
   & typeof shell['en']
   & typeof validation['en'];
 

@@ -1,4 +1,4 @@
-# My Web App — Instruções para o Claude
+# Órbita — Instruções para o Claude
 
 @AGENTS.md
 

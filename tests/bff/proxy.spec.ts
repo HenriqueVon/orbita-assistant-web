@@ -194,7 +194,7 @@ describe('API proxy', () => {
       });
       const request = new Request('https://app.test/api/things', {
         method  : 'POST',
-        headers : { Origin: 'https://app.test', 'X-Requested-With': 'my-web-app', Cookie: ACCESS_COOKIE, 'Content-Type': 'application/json' },
+        headers : { Origin: 'https://app.test', 'X-Requested-With': 'orbita-assistant-web', Cookie: ACCESS_COOKIE, 'Content-Type': 'application/json' },
         body    : stream,
         // @ts-expect-error `duplex` is required by the runtime to send a stream, and is missing from the DOM types.
         duplex  : 'half',

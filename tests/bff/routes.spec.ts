@@ -32,11 +32,4 @@ describe('the routes the proxy forwards', () => {
     }
   });
 
-  // @template:example:start
-  it('should let the example collection be listed and created, and a record be read, edited and deleted', () => {
-    expect(methodsOf('examples')).toEqual(['GET', 'POST']);
-    expect(methodsOf('examples/abc123')).toEqual(['GET', 'PATCH', 'DELETE']);
-    expect(methodsOf('examples/abc123/items')).toBeUndefined();
-  });
-  // @template:example:end
 });

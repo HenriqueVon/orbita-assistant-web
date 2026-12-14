@@ -30,13 +30,7 @@ function Probe() {
       <button type="button" onClick={() => auth.logoutAll().catch(() => undefined)}>logout-all</button>
       <button type="button" onClick={auth.retry}>retry</button>
       <button type="button" onClick={() => void apiRequest('/examples').catch(() => undefined)}>call</button>
-      {/* @template:login-password:start */}
       <button type="button" onClick={() => auth.login('person@example.com', 'placeholder-password').catch(() => undefined)}>login</button>
-      {/* @template:login-password:end */}
-      {/* @template:login-google:start */}
-      <button type="button" onClick={() => void auth.completeLogin('placeholder-code', 'placeholder-state')}>complete</button>
-      <button type="button" onClick={() => auth.failLogin()}>fail</button>
-      {/* @template:login-google:end */}
     </div>
   );
 }
@@ -124,7 +118,7 @@ describe('AuthProvider', () => {
   });
 
   it('should not bring a session back after the idle time, even when the cookies are still valid', async () => {
-    window.localStorage.setItem('my-web-app:last-activity', String(Date.now() - 31 * 60_000));
+    window.localStorage.setItem('orbita-assistant-web:last-activity', String(Date.now() - 31 * 60_000));
     const fetchMock = routes({
       'GET /api/auth/me'   : () => json(200, user),
       'POST /api/auth/logout' : () => new Response(null, { status: 204 }),
@@ -164,7 +158,7 @@ describe('AuthProvider', () => {
   });
 
   it('should close the screen on idle even when the logout cannot be sent, and send it when the app opens again', async () => {
-    window.localStorage.setItem('my-web-app:last-activity', String(Date.now() - 31 * 60_000));
+    window.localStorage.setItem('orbita-assistant-web:last-activity', String(Date.now() - 31 * 60_000));
     routes({
       'GET /api/auth/me'      : () => json(200, user),
       'POST /api/auth/logout' : () => {
@@ -202,7 +196,6 @@ describe('AuthProvider', () => {
     expect(screen.getByTestId('notice').textContent).toBe('expired');
   });
 
-  // @template:login-password:start
   it('should start the session after a login, and clear what the last user had cached', async () => {
     let signedIn = false;
     routes({
@@ -232,40 +225,5 @@ describe('AuthProvider', () => {
 
     await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('anonymous'));
   });
-  // @template:login-password:end
 
-  // @template:login-google:start
-  it('should not check the session on the callback page, where it does not exist yet', async () => {
-    window.history.pushState(null, '', '/auth/callback?code=placeholder-code&state=placeholder-state');
-    const fetchMock = routes({});
-
-    renderProvider();
-
-    expect(screen.getByTestId('status').textContent).toBe('anonymous');
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('should start the session after the code is exchanged', async () => {
-    window.history.pushState(null, '', '/auth/callback');
-    routes({
-      'POST /api/auth/exchange' : () => json(200, { expiresIn: 900 }),
-      'GET /api/auth/me'        : () => json(200, user),
-    });
-    renderProvider();
-
-    await userEvent.click(screen.getByRole('button', { name: 'complete' }));
-
-    expect(await screen.findByText('Example Person')).toBeTruthy();
-  });
-
-  it('should show a generic message when the exchange fails', async () => {
-    window.history.pushState(null, '', '/auth/callback');
-    routes({ 'POST /api/auth/exchange': () => json(401, { code: 'AUTH_CODE_INVALID' }) });
-    renderProvider();
-
-    await userEvent.click(screen.getByRole('button', { name: 'complete' }));
-
-    await waitFor(() => expect(screen.getByTestId('notice').textContent).toBe('login_failed'));
-  });
-  // @template:login-google:end
 });

@@ -19,9 +19,8 @@ O `npm run dev` inicia três processos, com prefixos coloridos, e encerra todos 
 | `bff` | `wrangler pages dev public` | 8788 | As Functions, rodando do jeito que a Cloudflare as roda |
 | `web` | `vite` | 5173 | O app. Ele faz proxy de `/api` para as Functions |
 
-Abra **http://localhost:5173** (não `127.0.0.1`, e não a porta 8788). <!-- @template:login-password:line -->
-Faça login com `demo@example.com` e `demo-password`. <!-- @template:login-password:line -->
-O serviço de login falso autentica o usuário de demonstração na hora, sem o Google. <!-- @template:login-google:line -->
+Abra **http://localhost:5173** (não `127.0.0.1`, e não a porta 8788).
+Faça login com `demo@example.com` e `demo-password`.
 
 As Functions leem o `.dev.vars` **quando iniciam**; reinicie o `npm run dev` depois de alterá-lo. O `npm run init` o cria a partir do `.dev.vars.example` com uma `API_KEY` aleatória, que a API falsa lê do mesmo arquivo.
 
@@ -46,10 +45,19 @@ Antes de reportar uma mudança como concluída: `lint`, `check:ts`, `test:run`, 
 
 1. Leia o [API-CONTRACT.md](API-CONTRACT.md): ele lista o que as Functions esperam.
 2. Defina `API_URL` (com o path de versão) e `API_KEY` no `.dev.vars`, e reinicie o `npm run dev:functions`.
-   - Para o login do Google, defina também `AUTH_PUBLIC_URL` e `AUTH_CLIENT_ID`, e registre `http://localhost:5173/auth/callback` como uma URL de redirecionamento do client no serviço de login. <!-- @template:login-google:line -->
 3. Troque as rotas da allowlist do proxy (`server/routes.ts`) e os módulos de recurso (`src/api/`) pelos da sua API. Um path que não está na allowlist responde `404`.
 4. Se a API não tem `GET /auth/me`, mude o `src/auth/probe.ts` para usar uma chamada autenticada barata.
 5. Pare a API falsa (`dev:api`) e, quando nada mais precisar dela, apague o `mock-api/`, o `tests/contract/` e o script. Mantenha-os enquanto forem úteis como um test double.
+
+### Contra o Gateway local
+
+O `orbita-gateway-api` implementa o contrato de sessão deste app. Para entrar com um usuário real do Gateway, em vez do da API falsa:
+
+1. No Gateway: `docker compose up -d`, `npm run prisma:migrate:dev` e `npm run seed` (usuários de demonstração, com a senha de `SEED_PASSWORD`). Depois `npm run dev`. Ele escuta em `PORT` (padrão `3000`); se essa porta estiver ocupada na sua máquina, inicie-o com outra, por exemplo `PORT=3010 npm run dev`.
+2. No `.dev.vars` deste app: `API_URL=http://127.0.0.1:<PORT>/v1/api` e a mesma `API_KEY` do `.env` do Gateway. Use `127.0.0.1`, não `localhost`: com outro serviço na mesma porta do lado do IPv4, o `localhost` pode chegar a ele.
+3. Inicie `npm run dev:functions` e `npm run dev:web`, em dois terminais, sem subir a API falsa. O `npm run dev` também funciona, porque o `API_URL` do `.dev.vars` já leva as Functions ao Gateway, mas ele sobe a API falsa sem uso.
+
+O `/auth/me` do Gateway devolve mais campos que o contrato (`role`, `tenant`, `teams`); o app os ignora até as telas do Office e do Dev precisarem deles. Os testes e o CI continuam usando a API falsa.
 
 A API de desenvolvimento pode não ter uma rota que existe apenas em uma branch da sua API. Para testá-la antes do deploy, aponte o `API_URL` para a sua API local e reinicie as Functions. Nunca mantenha uma cópia do `.dev.vars` no projeto (um backup, por exemplo): ele guarda segredos, e o git ignora apenas o arquivo com esse nome exato.
 
@@ -104,13 +112,9 @@ Um push para `develop` implanta o preview `develop.<project>.pages.dev`; um push
 Configuração única:
 
 1. **Cloudflare.** Crie um projeto Pages por **Direct Upload** (o deploy é feito pelo `wrangler` a partir do GitHub Actions). Defina as variáveis das Functions no projeto, para **Production** e para **Preview**: `API_URL` e `API_KEY` (como um secret *criptografado*). Os environments de preview e de produção podem apontar para APIs diferentes.
-   - Para o login do Google, também `AUTH_PUBLIC_URL` e `AUTH_CLIENT_ID`. <!-- @template:login-google:line -->
 2. **Token da API da Cloudflare** com a permissão *Cloudflare Pages: Edit* nesta única conta. Um por environment se você quiser revogá-los de forma independente.
 3. **Environments do GitHub** `dev` e `prd`, cada um com as variáveis `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_PAGES_PROJECT` e o secret `CLOUDFLARE_API_TOKEN`. Adicione required reviewers ao `prd`.
 4. **Branches** `develop` e `main`, protegidas: exija um pull request e o check `validate`. As branches de feature entram em `develop` por pull request, depois `develop` em `main`, sempre com um merge commit.
-<!-- @template:login-google:start -->
-5. **O serviço de login** deve listar `https://<project>.pages.dev/auth/callback`, o endereço do preview e o seu próprio domínio, se houver, como URLs de redirecionamento do client, exatamente.
-<!-- @template:login-google:end -->
 
 As configurações que apenas a pessoa dona pode ativar no GitHub estão em [SECURITY.md](SECURITY.md).
 
@@ -121,7 +125,6 @@ As configurações que apenas a pessoa dona pode ativar no GitHub estão em [SEC
 3. **Windows: parar o processo do npm pode deixar o `wrangler` e o `workerd.exe` rodando na porta 8788.** Encerrar o `workerd` não basta, porque o processo `node` pai o inicia de novo: encerre primeiro o processo `node` do `wrangler` (ache-o por `wrangler` e pela porta na linha de comando), depois os `workerd` filhos dele. Não encerre todo `workerd`, o que também pararia servidores que você roda para outros projetos. Confira que as portas estão livres.
 4. **Portas.** Antes de iniciar um servidor, veja o que já escuta em 4010, 5173 e 8788. O Vite usa `strictPort`, então falha em vez de escolher outra porta.
 5. **Abra o app em `localhost:5173`.** Os cookies dependem do host: `127.0.0.1` é outro site.
-   - A URL de redirecionamento registrada para o login do Google precisa bater exatamente com o endereço, então use o mesmo host ali. <!-- @template:login-google:line -->
 6. **O `CF-Connecting-IP` existe apenas atrás da Cloudflare.** Localmente a API falsa não vê IP nenhum. Nunca leia o `X-Forwarded-For`: o navegador pode escrevê-lo.
 7. **A CSP faz parte do build.** Um script de uma CDN, uma fonte do Google Fonts ou um `style="…"` no markup é bloqueado em produção (e no `npm run preview`) mesmo funcionando no `npm run dev`. Confira uma mudança visível também no preview. Veja o [ADR 0004](adr/0004-strict-content-security-policy.md).
 8. **Lock file.** Gere o `package-lock.json` no Linux, onde o CI roda. Um lock file feito no Windows pode fazer o `npm ci` falhar no CI Linux com `Missing: … from lock file`: os pacotes opcionais de WebAssembly do Tailwind e do rolldown precisam do `@emnapi/*` no nível superior, e o npm no Windows os aninha ou os descarta. Todo `npm install` ou `npm uninstall` no Windows pode desfazer uma correção, então repita a receita depois de cada mudança de dependência. Regenere o lock a partir de uma cópia que contenha apenas o `package.json` e o `package-lock.json`: `docker run --rm -v <copy>:/work -w /work node:24-slim npm install --package-lock-only`, depois `npm ci --dry-run` no mesmo container (no Git Bash, defina `MSYS_NO_PATHCONV=1`). Não reconstrua o lock do zero no Windows. Baixar a imagem é um download: faça-o deliberadamente. O Dependabot roda no Linux, então os pull requests dele são seguros.
@@ -129,4 +132,3 @@ As configurações que apenas a pessoa dona pode ativar no GitHub estão em [SEC
 10. **O TypeScript está em `~5.9.3`.** A configuração está pronta para a 6 (sem `baseUrl`, `paths` relativos) e a checagem de tipos passa na 6.0.3. O `typescript-eslint` suporta até `<6.1.0`, então não passe da 6.0 até que ele passe.
 11. **O Safari não mantém cookies `Secure` em `http://localhost`.** Chrome, Edge e Firefox tratam o `localhost` como um contexto seguro e os mantêm; no Safari o login parece funcionar e a sessão nunca começa. Use outro navegador no trabalho local, ou sirva o app por HTTPS.
 12. **Os testes ponta a ponta precisam das portas 4010 e 8788.** Eles reaproveitam um servidor que já esteja ali, e o que você roda com o `npm run dev` tem um token de acesso longo e um refresh rápido, então os testes de sessão falham contra ele. Pare-o primeiro.
-13. **O code do login do Google funciona uma vez, e o React roda os efeitos duas vezes em desenvolvimento.** O `CallbackPage` protege a troca com uma ref. Não a remova. <!-- @template:login-google:line -->

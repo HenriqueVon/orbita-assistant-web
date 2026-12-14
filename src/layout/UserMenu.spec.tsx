@@ -13,14 +13,7 @@ const user = { id: 'user-1', name: 'Example Person', email: 'person@example.com'
 function renderMenu(logout: AuthContextValue['logout']) {
   const value: AuthContextValue = {
     state     : { status: 'authenticated', user },
-    // @template:login-password:start
     login     : vi.fn(),
-    // @template:login-password:end
-    // @template:login-google:start
-    startLogin    : vi.fn(),
-    completeLogin : vi.fn(),
-    failLogin     : vi.fn(),
-    // @template:login-google:end
     retry     : vi.fn(),
     logout,
     logoutAll : vi.fn(),

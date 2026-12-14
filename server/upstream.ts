@@ -5,13 +5,6 @@ export interface Env {
   API_URL: string;
   // x-api-key of the API. A secret.
   API_KEY: string;
-  // @template:login-google:start
-  // Base URL of the service that signs the user in with Google, without the version path. The browser is
-  // redirected there to start the login.
-  AUTH_PUBLIC_URL: string;
-  // Public client id of this app at that service.
-  AUTH_CLIENT_ID: string;
-  // @template:login-google:end
 }
 
 export type TokenResponse = {

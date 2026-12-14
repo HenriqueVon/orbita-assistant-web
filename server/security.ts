@@ -4,7 +4,7 @@ import { jsonResponse } from './upstream';
 // fetch with it needs a CORS preflight that the Functions never allow. `npm run init` sets the value to the name
 // of the project; src/api/client.ts sends the same one.
 export const CSRF_HEADER = 'X-Requested-With';
-export const CSRF_VALUE = 'my-web-app';
+export const CSRF_VALUE = 'orbita-assistant-web';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD']);
 
