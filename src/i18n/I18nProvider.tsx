@@ -8,7 +8,7 @@ import { interpolate, interpolateNodes } from './translate';
 // The language of the interface, chosen once and kept in this browser. Every text comes from `messages`; the
 // provider also keeps the `lang` of the page in step, so screen readers and the browser use the right voice and hyphenation.
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>(() => detectLanguage(readLanguage(), navigator.languages ?? [navigator.language]));
+  const [language, setLanguageState] = useState<Language>(() => detectLanguage(readLanguage()));
 
   useEffect(() => {
     document.documentElement.lang = language;

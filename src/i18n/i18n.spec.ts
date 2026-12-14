@@ -54,25 +54,19 @@ describe('interpolate', () => {
 });
 
 describe('detectLanguage', () => {
-  it('should use the language saved in this browser', () => {
-    expect(detectLanguage('en', ['pt-BR'])).toBe('en');
-    expect(detectLanguage('pt-BR', ['en-US'])).toBe('pt-BR');
+  it('should use the language the user chose and saved in this browser', () => {
+    expect(detectLanguage('en')).toBe('en');
+    expect(detectLanguage('pt-BR')).toBe('pt-BR');
+  });
+
+  it('should open in Portuguese when nothing is saved, whatever the language of the browser is', () => {
+    expect(detectLanguage(null)).toBe('pt-BR');
+    expect(detectLanguage('')).toBe('pt-BR');
   });
 
   it('should ignore a saved value that is not a language of the app', () => {
-    expect(detectLanguage('fr', ['en-US'])).toBe('en');
-    expect(detectLanguage('', [])).toBe('en');
-  });
-
-  it('should follow the browser when nothing is saved: any Portuguese or English', () => {
-    expect(detectLanguage(null, ['pt-PT'])).toBe('pt-BR');
-    expect(detectLanguage(null, ['en-GB'])).toBe('en');
-    expect(detectLanguage(null, ['fr-FR', 'en-US'])).toBe('en');
-  });
-
-  it('should fall back to English', () => {
-    expect(detectLanguage(null, ['fr-FR', 'de'])).toBe('en');
-    expect(detectLanguage(null, [])).toBe('en');
+    expect(detectLanguage('fr')).toBe('pt-BR');
+    expect(detectLanguage('pt')).toBe('pt-BR');
   });
 
   it('should recognize the languages of the app', () => {

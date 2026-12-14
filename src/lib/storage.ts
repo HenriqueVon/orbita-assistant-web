@@ -59,6 +59,6 @@ export function saveLanguage(language: string): void {
   try {
     window.localStorage.setItem(LANGUAGE_KEY, language);
   } catch {
-    // Not saved; the app then follows the language of the browser.
+    // Not saved; the app then opens in Portuguese on the next visit.
   }
 }

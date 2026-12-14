@@ -23,7 +23,7 @@ O navegador nunca vê este contrato: ele só conversa com o `/api` da própria o
 | `POST /auth/refresh` | `{ refreshToken }` | `200` tokens, com um refresh token **novo** | `401 AUTH_TOKEN_INVALID`, `401 AUTH_SESSION_REVOKED`, `403 FORBIDDEN`, `429`, `503` |
 | `POST /auth/logout` | `{ refreshToken }` | `204`, também quando a sessão já acabou | nenhum: o app sempre sai |
 | `POST /auth/logout-all` | `{ refreshToken }` | `204`: toda sessão do usuário termina | `401 AUTH_TOKEN_INVALID` |
-| `GET /auth/me` | nenhum (Bearer) | `200 { id, name, email }` | `401 AUTH_TOKEN_EXPIRED`, `401 AUTH_TOKEN_INVALID`, `403 FORBIDDEN` |
+| `GET /auth/me` | nenhum (Bearer) | `200 { id, name, email, role, tenant: { id, name }, teams: [{ id, name }] }` (`role` é `MEMBER` ou `TENANT_ADMIN`) | `401 AUTH_TOKEN_EXPIRED`, `401 AUTH_TOKEN_INVALID`, `403 FORBIDDEN` |
 
 O que cada uma precisa garantir:
 
@@ -33,10 +33,23 @@ O que cada uma precisa garantir:
 - **Um `403`** significa que a sessão é válida mas este usuário não tem acesso a este app. O app mostra "sem acesso" e não desloga o usuário.
 - **`429` e `5xx`** são temporários. O app mantém a sessão e mostra uma mensagem (com a espera, vinda do `Retry-After`).
 
+## Rotas do produto
+
+O Gateway ([orbita-gateway-api](https://github.com/HenriqueVon/orbita-gateway-api)) define estas rotas, e o app só as chama pelo proxy, cada uma na allowlist com o seu método. Todas pedem o token de acesso e o tenant vem sempre da sessão, nunca do pedido.
+
+| Rota | Body ou query | Sucesso | Erros que o app entende |
+|---|---|---|---|
+| `POST /ai/requests` | `{ teamId, taskType, input }` (`taskType`: `classify`, `summarize`, `draft` ou `review-code`; `input` de até 20.000 caracteres) | `200 { teamId, taskType, model, complexity, reason, costCents, output, budget }` | `400`, `404 NOT_FOUND` (uma equipe de que o usuário não faz parte), `403 BUDGET_NOT_CONFIGURED`, `429 BUDGET_EXCEEDED`, `504 MODEL_TIMEOUT` (o `reason` e o `output` chegam em português e a tela os mostra como vêm, sem traduzi-los) |
+| `GET /ai/budgets` | nenhum | `200 { items: [{ teamId, teamName, limitCents, usedCents, remainingCents, warning }] }`, só das equipes do usuário; a equipe sem orçamento tem `limitCents` e `remainingCents` nulos | `401` |
+| `GET /audit-logs` | `limit`, `cursor`, `teamId`, `status` | `200 { items, nextCursor }`, do mais novo para o mais antigo, sem o conteúdo dos pedidos | `403 INSUFFICIENT_ROLE` (quem não é `TENANT_ADMIN`), `400` |
+
+O servidor escolhe o modelo a cada pedido (por tipo de tarefa e tamanho da entrada) e o app nunca o escolhe. O custo é simulado, em centavos, e a tela o marca como tal.
+
 ## Códigos de erro para os quais o app tem uma mensagem
 
 - A sessão: `AUTH_TOKEN_EXPIRED`, `AUTH_TOKEN_INVALID`, `AUTH_SESSION_REVOKED`, `AUTH_SESSION_MISSING`.
 - O login por senha: `AUTH_INVALID_CREDENTIALS`.
+- O produto: `BUDGET_EXCEEDED` (`429`, com `Retry-After`), `BUDGET_NOT_CONFIGURED` (`403`), `MODEL_TIMEOUT` (`504`) e `INSUFFICIENT_ROLE` (`403`). Um `429` com um código conhecido mostra a mensagem do código, não a de "muitas tentativas".
 - O resto: `FORBIDDEN`, `CSRF_REJECTED`, `API_UNAVAILABLE`, `BFF_MISCONFIGURED`, `METHOD_NOT_ALLOWED`, `PAYLOAD_TOO_LARGE`, `NETWORK_ERROR`, `NOT_FOUND`, `CONFLICT`.
 
 `CSRF_REJECTED`, `API_UNAVAILABLE`, `BFF_MISCONFIGURED`, `METHOD_NOT_ALLOWED`, `PAYLOAD_TOO_LARGE` e `NETWORK_ERROR` são produzidos pelas Functions ou pelo navegador; os outros são as respostas da sua API. Qualquer outro código recorre à mensagem do seu status (`src/lib/errors.ts`, `src/i18n/messages/errors.ts`). O app nunca mostra a mensagem bruta do servidor.

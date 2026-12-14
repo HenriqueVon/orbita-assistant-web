@@ -22,9 +22,9 @@ A página e o `/api` compartilham uma única origem, então não há CORS.
 
 ## 2. Uma requisição, de ponta a ponta
 
-1. A **tela** chama um hook, por exemplo `useExamplePage(page)` (`src/api/examples.ts`).
+1. A **tela** chama um hook, por exemplo `useTeamBudgets()` (`src/api/ai.ts`).
 2. O **hook** é dono da cache key e chama o `apiRequest`. O `createResource` (`src/api/resource.ts`) constrói as chamadas e os hooks de um recurso que segue as cinco rotas usuais.
-3. O **client HTTP** (`src/api/client.ts`) chama `GET /api/examples?limit=20&offset=0&…`, enviando `X-Requested-With: orbita-assistant-web` e os cookies. Ele nunca adiciona um token.
+3. O **client HTTP** (`src/api/client.ts`) chama `GET /api/ai/budgets`, enviando `X-Requested-With: orbita-assistant-web` e os cookies. Ele nunca adiciona um token.
 4. O **proxy** (`functions/api/[[path]].ts`) recusa uma escrita entre sites, recusa `.`, `..` e segmentos vazios e qualquer path fora da allowlist (`server/routes.ts`) com `404`, recusa um método que a rota não aceita com `405` e um header `Allow`, devolve `401 AUTH_TOKEN_EXPIRED` quando o cookie de acesso está ausente, recusa um body maior que 1 MiB com `413`, e encaminha método, query, body e `Content-Type`.
 5. A **chamada à API** (`server/upstream.ts`) adiciona `x-api-key` e `Authorization: Bearer <access cookie>`, mais o dispositivo do navegador. Uma falha de rede ou um timeout (10 segundos) vira `503 API_UNAVAILABLE`; uma variável ausente vira `500 BFF_MISCONFIGURED`, registrada em log apenas pelo nome.
 6. A **resposta** volta sem alteração, mantendo apenas `Content-Type` e `Retry-After`, com `Cache-Control: no-store`. Um `Set-Cookie` da API nunca é repassado.
@@ -48,6 +48,9 @@ A página e o `/api` compartilham uma única origem, então não há CORS.
 ```
 /login                  LoginPage
 /                       HomePage
+/office                 OfficePage (resumir, redigir, classificar)
+/dev                    DevPage (revisar código)
+/audit                  AuditPage (só TENANT_ADMIN: o item some do menu para um MEMBER)
 *                       NotFoundPage (inside the shell)
 ```
 
@@ -74,7 +77,7 @@ Como uma tela escreve: os campos são verificados no navegador com os limites da
 
 ## 7. Idiomas
 
-A interface está em inglês ou em português (pt-BR), escolhido pelo usuário. O `src/i18n/` guarda a camada: `messages/` tem o dicionário em áreas, cada uma escrita para os dois idiomas com o `defineMessages` (uma chave ausente em um idioma não compila), o `I18nProvider` guarda o idioma (o salvo neste navegador, senão o do navegador, senão o inglês) e o `lang` da página, e o `useT()` e o `useI18n()` dão o `t(key, params)` e o `tx(key, nodes)` (para um texto com um elemento dentro, como um nome em negrito). Os helpers fora do React recebem o `t` (`errorMessage`, `validateText`), e o `createTranslator(language)` dá um aos testes. O `src/i18n/i18n.spec.ts` confere que os dois idiomas têm as mesmas chaves e placeholders.
+A interface está em português (pt-BR) ou em inglês. Ela abre sempre em português, sem olhar o idioma do navegador, e só muda quando o usuário escolhe English no seletor, que fica salvo no navegador. O `src/i18n/` guarda a camada: `messages/` tem o dicionário em áreas, cada uma escrita para os dois idiomas com o `defineMessages` (uma chave ausente em um idioma não compila), o `I18nProvider` guarda o idioma (o salvo neste navegador, senão o português) e o `lang` da página, e o `useT()` e o `useI18n()` dão o `t(key, params)` e o `tx(key, nodes)` (para um texto com um elemento dentro, como um nome em negrito). Os helpers fora do React recebem o `t` (`errorMessage`, `validateText`), e o `createTranslator(language)` dá um aos testes. O `src/i18n/i18n.spec.ts` confere que os dois idiomas têm as mesmas chaves e placeholders.
 
 ## 8. Pastas
 
@@ -97,7 +100,7 @@ src/                  main.tsx, App.tsx (providers and routes), index.css (token
                       PagedListScreen, Pagination, ViewToggle, ToastProvider, record-dialogs
   lib/                errors, storage, validation, changed-fields
   i18n/               the language layer and the dictionary
-  pages/              LoginPage, CallbackPage, HomePage, NoAccessPage, UnavailablePage, NotFoundPage, one folder per screen
+  pages/              LoginPage, HomePage, OfficePage, DevPage, AuditPage, NoAccessPage, UnavailablePage, NotFoundPage; pages/ai/ has what Office and Dev share
 tests/bff/            the Functions, with a mocked fetch
 tests/contract/       the Functions against the fake API, with no mock
 tests/repo/           guardrails for a repository that may be public

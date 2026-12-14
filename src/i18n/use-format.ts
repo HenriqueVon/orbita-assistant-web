@@ -9,9 +9,20 @@ export function useFormat() {
 
   return useMemo(() => {
     const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: 'medium' });
+    const dateTimeFormat = new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'medium' });
+    const moneyFormat = new Intl.NumberFormat(language, { style: 'currency', currency: 'BRL' });
 
     return {
       language,
+      // Simulated money: the cost comes in whole cents. It is shown as a currency amount, next to a "simulated" mark.
+      cents: (value: number) => moneyFormat.format(value / 100),
+      // An ISO date and time of the API, in the time zone of the browser.
+      dateTime: (value: string | null | undefined) => {
+        if (!value) return '';
+
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? '' : dateTimeFormat.format(date);
+      },
       // An ISO date-time of the API, shown in the time zone of the browser.
       date: (value: string | null | undefined) => {
         if (!value) return '';

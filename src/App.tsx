@@ -6,9 +6,12 @@ import { RequireAuth } from '@/auth/RequireAuth';
 import { ToastProvider } from '@/components/ToastProvider';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import { AppShell } from '@/layout/AppShell';
+import { AuditPage } from '@/pages/AuditPage';
+import { DevPage } from '@/pages/DevPage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { OfficePage } from '@/pages/OfficePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,6 +41,9 @@ export function App() {
                 <Route path="/login" element={<LoginPage />} />
                 <Route element={<RequireAuth><AppShell /></RequireAuth>}>
                   <Route path="/" element={<HomePage />} />
+                  <Route path="/office" element={<OfficePage />} />
+                  <Route path="/dev" element={<DevPage />} />
+                  <Route path="/audit" element={<AuditPage />} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Route>
               </Routes>

@@ -10,7 +10,7 @@ import { onRequest as proxy } from '../../functions/api/[[path]]';
 import { onRequestPost as logout } from '../../functions/api/auth/logout';
 import { onRequestPost as logoutAll } from '../../functions/api/auth/logout-all';
 import { onRequestPost as refresh } from '../../functions/api/auth/refresh';
-import { createMockApi, DEMO_USER } from '../../mock-api/app.mjs';
+import { createMockApi, DEMO_MEMBER, DEMO_USER } from '../../mock-api/app.mjs';
 import type { Env } from '../../server/upstream';
 
 const ORIGIN = 'https://app.test';
@@ -93,7 +93,14 @@ describe('the session against the fake API', () => {
 
     const me = await browser.api(['auth', 'me']);
     expect(me.status).toBe(200);
-    expect(await me.json()).toEqual({ id: DEMO_USER.id, name: DEMO_USER.name, email: DEMO_USER.email });
+    expect(await me.json()).toEqual({
+      id     : DEMO_USER.id,
+      name   : DEMO_USER.name,
+      email  : DEMO_USER.email,
+      role   : 'TENANT_ADMIN',
+      tenant : { id: 'tenant-demo', name: 'Demo Tenant' },
+      teams  : [{ id: 'team-engineering', name: 'Engineering' }, { id: 'team-support', name: 'Support' }],
+    });
 
     const out = await browser.call(logout as never, '/api/auth/logout', 'POST');
     expect(out.status).toBe(204);
@@ -184,5 +191,112 @@ describe('the API key', () => {
 
     expect(response.status).toBe(401);
     expect(await response.json()).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+});
+
+// A browser signed in as another account of the fake API.
+async function signedInAs(account: { email: string; password: string }) {
+  const browser = new Browser();
+  await browser.call(login as never, '/api/auth/login', 'POST', { email: account.email, password: account.password });
+
+  return browser;
+}
+
+const ask = (browser: Browser, body: unknown) => browser.api(['ai', 'requests'], 'POST', body);
+
+describe('the requests to the AI against the fake API', () => {
+  it('should send a short request to the economic model and a long one to the advanced model, with the reason and the cost', async () => {
+    const browser = await signedIn();
+
+    const short = await ask(browser, { teamId: 'team-support', taskType: 'summarize', input: 'a'.repeat(50) });
+    const long = await ask(browser, { teamId: 'team-support', taskType: 'summarize', input: 'a'.repeat(2500) });
+
+    expect(short.status).toBe(200);
+    expect(await short.json()).toMatchObject({ model: 'orbita-lite', complexity: 1, costCents: 3, reason: 'complexidade 1 < 3: modelo econômico' });
+    expect(long.status).toBe(200);
+    expect(await long.json()).toMatchObject({ model: 'orbita-pro', complexity: 3, costCents: 25, reason: 'complexidade 3 >= 3: modelo avançado' });
+  });
+
+  it('should warn at 80% of the budget, then block with BUDGET_EXCEEDED and keep what was already spent', async () => {
+    const browser = await signedIn();
+    // A code review of 1,000 characters costs 15 cents; the engineering team has 60.
+    const review = { teamId: 'team-engineering', taskType: 'review-code', input: 'x'.repeat(1000) };
+
+    const answers = [];
+    for (let i = 0; i < 4; i++) answers.push(await (await ask(browser, review)).json() as { budget: { warning: boolean } });
+    const blocked = await ask(browser, review);
+
+    expect(answers.map((answer) => answer.budget.warning)).toEqual([false, false, false, true]);
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toMatchObject({ code: 'BUDGET_EXCEEDED' });
+    expect(blocked.headers.get('Retry-After')).toMatch(/^\d+$/);
+
+    const budgets = await (await browser.api(['ai', 'budgets'])).json() as { items: { teamId: string; usedCents: number; remainingCents: number; warning: boolean }[] };
+    expect(budgets.items.find((item) => item.teamId === 'team-engineering')).toMatchObject({ usedCents: 60, remainingCents: 0, warning: true });
+  });
+
+  it('should answer a team that is not the user\'s like one that does not exist, and show the attempt only to an administrator', async () => {
+    const member = await signedInAs(DEMO_MEMBER);
+
+    const denied = await ask(member, { teamId: 'team-engineering', taskType: 'classify', input: 'hello' });
+    expect(denied.status).toBe(404);
+    expect(await denied.json()).toMatchObject({ code: 'NOT_FOUND' });
+
+    const trail = await (await (await signedIn()).api(['audit-logs'])).json() as { items: { status: string; teamId: string | null; userId: string }[] };
+    expect(trail.items.find((entry) => entry.status === 'TEAM_ACCESS_DENIED')).toMatchObject({ teamId: null, userId: DEMO_MEMBER.id });
+  });
+
+  it('should list only the teams of the user in the budgets', async () => {
+    const member = await signedInAs(DEMO_MEMBER);
+
+    const response = await member.api(['ai', 'budgets']);
+
+    expect(response.status).toBe(200);
+    expect((await response.json() as { items: { teamId: string }[] }).items.map((item) => item.teamId)).toEqual(['team-support']);
+  });
+
+  it('should refuse the wrong method and an invalid body', async () => {
+    const browser = await signedIn();
+
+    expect((await browser.api(['ai', 'requests'], 'GET')).status).toBe(405);
+    expect((await ask(browser, { teamId: 'team-support', taskType: 'unknown', input: 'x' })).status).toBe(400);
+    expect((await ask(browser, { teamId: 'team-support', taskType: 'classify', input: '' })).status).toBe(400);
+  });
+});
+
+// The audit trail with a query string: the segments of the path stay apart from it, as the Functions receive them.
+const trail = (browser: Browser, query = '') => browser.call(proxy as never, `/api/audit-logs${query}`, 'GET', undefined, { path: ['audit-logs'] });
+
+describe('the audit trail against the fake API', () => {
+  it('should let an administrator read it, newest first, filtered and a page at a time', async () => {
+    const browser = await signedIn();
+
+    const all = await (await browser.api(['audit-logs'])).json() as { items: { status: string; createdAt: string }[]; nextCursor: string | null };
+    const blocked = await (await trail(browser, '?status=BUDGET_EXCEEDED')).json() as { items: { status: string }[] };
+    const first = await (await trail(browser, '?limit=1')).json() as { items: { id: string }[]; nextCursor: string | null };
+    const second = await (await trail(browser, `?limit=1&cursor=${first.nextCursor}`)).json() as { items: { id: string }[] };
+
+    expect(all.items.length).toBeGreaterThan(1);
+    expect(all.items.map((entry) => entry.createdAt)).toEqual([...all.items.map((entry) => entry.createdAt)].sort().reverse());
+    expect(blocked.items.length).toBeGreaterThan(0);
+    expect(blocked.items.every((entry) => entry.status === 'BUDGET_EXCEEDED')).toBe(true);
+    expect(first.nextCursor).not.toBeNull();
+    expect(second.items[0].id).not.toBe(first.items[0].id);
+  });
+
+  it('should never hold the content of a request', async () => {
+    const browser = await signedIn();
+    await ask(browser, { teamId: 'team-support', taskType: 'classify', input: 'a-text-that-must-not-be-stored' });
+
+    const text = await (await browser.api(['audit-logs'])).text();
+
+    expect(text).not.toContain('a-text-that-must-not-be-stored');
+  });
+
+  it('should refuse a member with INSUFFICIENT_ROLE', async () => {
+    const response = await (await signedInAs(DEMO_MEMBER)).api(['audit-logs']);
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'INSUFFICIENT_ROLE' });
   });
 });

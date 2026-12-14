@@ -6,9 +6,10 @@ import { ApiError } from '@/api/client';
 import { AuthContext, type AuthContextValue } from '@/auth/auth-context';
 import { ToastProvider } from '@/components/ToastProvider';
 import { render } from '@/i18n/test-render';
+import { testUser } from '@/auth/test-user';
 import { UserMenu } from './UserMenu';
 
-const user = { id: 'user-1', name: 'Example Person', email: 'person@example.com' };
+const user = testUser();
 
 function renderMenu(logout: AuthContextValue['logout']) {
   const value: AuthContextValue = {

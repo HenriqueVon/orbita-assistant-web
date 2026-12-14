@@ -10,7 +10,40 @@ import { createServer } from 'node:http';
 const BASE_PATH = '/v1/api';
 const MAX_BODY_BYTES = 64 * 1024;
 
-export const DEMO_USER = { id: 'user-demo', name: 'Demo User', email: 'demo@example.com', password: 'demo-password' };
+const TENANT = { id: 'tenant-demo', name: 'Demo Tenant' };
+const TEAM_SUPPORT = { id: 'team-support', name: 'Support' };
+const TEAM_ENGINEERING = { id: 'team-engineering', name: 'Engineering' };
+
+// The administrator of the demo tenant: reads the audit trail and belongs to both teams.
+export const DEMO_USER = {
+  id: 'user-demo', name: 'Demo User', email: 'demo@example.com', password: 'demo-password',
+  role: 'TENANT_ADMIN', tenant: TENANT, teams: [TEAM_ENGINEERING, TEAM_SUPPORT],
+};
+
+// A member: makes requests for its team and cannot read the audit trail.
+export const DEMO_MEMBER = {
+  id: 'user-member', name: 'Demo Member', email: 'member@example.com', password: 'demo-password',
+  role: 'MEMBER', tenant: TENANT, teams: [TEAM_SUPPORT],
+};
+
+const USERS = [DEMO_USER, DEMO_MEMBER];
+
+// The simulated models and the routing of the Gateway (orbita-gateway-api): the same numbers, so the screens show the
+// same decisions here and there. Costs are whole cents.
+const MODELS = {
+  'orbita-lite' : { baseCents: 2, perThousandCents: 1 },
+  'orbita-pro'  : { baseCents: 10, perThousandCents: 5 },
+};
+const TASK_BASE_COMPLEXITY = { 'classify': 1, 'summarize': 1, 'draft': 2, 'review-code': 2 };
+// The same Portuguese words the Gateway uses in its simulated answer.
+const TASK_LABELS = { 'classify': 'classificação', 'summarize': 'resumo', 'draft': 'redação', 'review-code': 'revisão de código' };
+const COMPLEXITY_THRESHOLD = 3;
+const MAX_INPUT_LENGTH = 20000;
+const WARNING_PERCENT = 80;
+const AUDIT_STATUSES = ['PENDING', 'SUCCESS', 'BUDGET_EXCEEDED', 'BUDGET_NOT_CONFIGURED', 'MODEL_TIMEOUT', 'MODEL_ERROR', 'TEAM_ACCESS_DENIED'];
+
+// The monthly limits of the demo, in cents. Engineering has a small one, so the warning and the block show quickly.
+const MONTHLY_LIMITS = { [TEAM_SUPPORT.id]: 500, [TEAM_ENGINEERING.id]: 60 };
 
 
 function sha256(text) {
@@ -78,6 +111,8 @@ export function createMockApi(options) {
   const accessTokens = new Map(); // access token -> { userId, sessionId, expiresAt }
   const sessions = new Map(); // session id -> { userId, refreshSecret }
   const failedLogins = new Map(); // email -> { count, firstAt }
+  const budgetUsed = new Map(); // team id -> cents used this month
+  const auditEntries = []; // oldest first
 
   function issueTokens(userId, sessionId) {
     const session = sessions.get(sessionId);
@@ -143,14 +178,15 @@ export function createMockApi(options) {
       return error(response, 429, 'RATE_LIMITED', 'Too many attempts', { 'Retry-After': '30' });
     }
 
-    if (email !== DEMO_USER.email || !safeEqual(password, DEMO_USER.password)) {
+    const account = USERS.find((candidate) => candidate.email === email);
+    if (!account || !safeEqual(password, account.password)) {
       const current = failures && Date.now() - failures.firstAt < 60_000 ? failures : { count: 0, firstAt: Date.now() };
       failedLogins.set(email, { count: current.count + 1, firstAt: current.firstAt });
       return error(response, 401, 'AUTH_INVALID_CREDENTIALS', 'Invalid email or password');
     }
 
     failedLogins.delete(email);
-    json(response, 200, startSession(DEMO_USER.id));
+    json(response, 200, startSession(account.id));
   }
 
 
@@ -201,10 +237,146 @@ export function createMockApi(options) {
   }
 
   function me(request, response) {
-    if (!authenticate(request, response)) return;
+    const access = authenticate(request, response);
+    if (!access) return;
 
-    const { id, name, email } = DEMO_USER;
-    json(response, 200, { id, name, email });
+    const { id, name, email, role, tenant, teams } = USERS.find((candidate) => candidate.id === access.userId) ?? DEMO_USER;
+    json(response, 200, { id, name, email, role, tenant, teams });
+  }
+
+  function userOf(access) {
+    return USERS.find((candidate) => candidate.id === access.userId) ?? DEMO_USER;
+  }
+
+  function budgetOf(teamId) {
+    const limitCents = MONTHLY_LIMITS[teamId] ?? null;
+    const usedCents = budgetUsed.get(teamId) ?? 0;
+
+    return {
+      limitCents,
+      usedCents,
+      remainingCents : limitCents === null ? null : limitCents - usedCents,
+      warning        : limitCents !== null && usedCents * 100 >= limitCents * WARNING_PERCENT,
+    };
+  }
+
+  function audit(user, team, status, taskType, details = {}) {
+    auditEntries.push({
+      id          : `audit-${auditEntries.length + 1}`,
+      teamId      : team ? team.id : null,
+      teamName    : team ? team.name : null,
+      userId      : user.id,
+      userName    : user.name,
+      status,
+      taskType,
+      model       : details.model ?? null,
+      complexity  : details.complexity ?? null,
+      inputLength : details.inputLength ?? 0,
+      costCents   : details.costCents ?? 0,
+      createdAt   : new Date().toISOString(),
+      completedAt : new Date().toISOString(),
+    });
+  }
+
+  // Like the Gateway: the model is chosen from the type of the task and the size of the input.
+  function route(taskType, inputLength) {
+    const complexity = TASK_BASE_COMPLEXITY[taskType] + Math.min(Math.floor(inputLength / 1000), 3);
+    const model = complexity >= COMPLEXITY_THRESHOLD ? 'orbita-pro' : 'orbita-lite';
+    const reason = complexity >= COMPLEXITY_THRESHOLD
+      ? `complexidade ${complexity} >= ${COMPLEXITY_THRESHOLD}: modelo avançado`
+      : `complexidade ${complexity} < ${COMPLEXITY_THRESHOLD}: modelo econômico`;
+    const thousands = Math.max(1, Math.ceil(inputLength / 1000));
+    const costCents = MODELS[model].baseCents + thousands * MODELS[model].perThousandCents;
+
+    return { complexity, model, reason, costCents };
+  }
+
+  async function createAiRequest(request, response) {
+    const access = authenticate(request, response);
+    if (!access) return;
+
+    const user = userOf(access);
+    const body = await readJson(request);
+    const value = body.value ?? {};
+    const issues = [];
+    if (typeof value.teamId !== 'string' || value.teamId === '') issues.push({ path: 'teamId', message: 'Team is required', code: 'too_small' });
+    if (!Object.hasOwn(TASK_BASE_COMPLEXITY, value.taskType)) issues.push({ path: 'taskType', message: 'Invalid task type', code: 'invalid_value' });
+    if (typeof value.input !== 'string' || value.input === '') issues.push({ path: 'input', message: 'Input is required', code: 'too_small' });
+    else if (value.input.length > MAX_INPUT_LENGTH) issues.push({ path: 'input', message: `Input must have at most ${MAX_INPUT_LENGTH} characters`, code: 'too_big' });
+    if (!body.ok) return invalid(response, 'body', [{ path: '', message: 'Body must be a JSON object', code: 'invalid_type' }]);
+    if (issues.length > 0) return invalid(response, 'body', issues);
+
+    // A team of another user answers like one that does not exist, and the attempt is on the trail.
+    const team = user.teams.find((candidate) => candidate.id === value.teamId);
+    if (!team) {
+      audit(user, null, 'TEAM_ACCESS_DENIED', value.taskType, { inputLength: value.input.length });
+      return error(response, 404, 'NOT_FOUND', 'Team not found');
+    }
+
+    const decision = route(value.taskType, value.input.length);
+    const details = { model: decision.model, complexity: decision.complexity, inputLength: value.input.length };
+    const limit = MONTHLY_LIMITS[team.id];
+
+    if (limit === undefined) {
+      audit(user, team, 'BUDGET_NOT_CONFIGURED', value.taskType, details);
+      return error(response, 403, 'BUDGET_NOT_CONFIGURED', 'The team has no budget');
+    }
+
+    const used = budgetUsed.get(team.id) ?? 0;
+    if (used + decision.costCents > limit) {
+      audit(user, team, 'BUDGET_EXCEEDED', value.taskType, details);
+      return error(response, 429, 'BUDGET_EXCEEDED', 'The monthly budget of the team is exhausted', { 'Retry-After': '86400' });
+    }
+
+    budgetUsed.set(team.id, used + decision.costCents);
+    audit(user, team, 'SUCCESS', value.taskType, { ...details, costCents: decision.costCents });
+
+    json(response, 200, {
+      teamId     : team.id,
+      taskType   : value.taskType,
+      model      : decision.model,
+      complexity : decision.complexity,
+      reason     : decision.reason,
+      costCents  : decision.costCents,
+      output     : `[${decision.model}] Resposta simulada para uma tarefa de ${TASK_LABELS[value.taskType]} com ${value.input.length} caracteres.`,
+      budget     : (({ limitCents, usedCents, remainingCents, warning }) => ({ limitCents, usedCents, remainingCents, warning }))(budgetOf(team.id)),
+    });
+  }
+
+  function listBudgets(request, response) {
+    const access = authenticate(request, response);
+    if (!access) return;
+
+    const items = [...userOf(access).teams]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((team) => ({ teamId: team.id, teamName: team.name, ...budgetOf(team.id) }));
+
+    json(response, 200, { items });
+  }
+
+  function listAuditLogs(request, response, url) {
+    const access = authenticate(request, response);
+    if (!access) return;
+
+    if (userOf(access).role !== 'TENANT_ADMIN') return error(response, 403, 'INSUFFICIENT_ROLE', 'Only a tenant administrator can read the audit trail');
+
+    const limit = Number(url.searchParams.get('limit') ?? 50);
+    const teamId = url.searchParams.get('teamId');
+    const status = url.searchParams.get('status');
+    const cursor = url.searchParams.get('cursor');
+    const offset = cursor === null ? 0 : Number(Buffer.from(cursor, 'base64url').toString('utf8'));
+
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200 || !Number.isInteger(offset) || offset < 0 || (status !== null && !AUDIT_STATUSES.includes(status))) {
+      return invalid(response, 'query', [{ path: 'limit', message: 'Invalid query', code: 'invalid_value' }]);
+    }
+
+    const matching = auditEntries
+      .filter((entry) => (teamId === null || entry.teamId === teamId) && (status === null || entry.status === status))
+      .reverse();
+    const items = matching.slice(offset, offset + limit);
+    const next = offset + limit;
+
+    json(response, 200, { items, nextCursor: next < matching.length ? Buffer.from(String(next)).toString('base64url') : null });
   }
 
 
@@ -227,6 +399,9 @@ export function createMockApi(options) {
     if (method === 'POST' && path === '/auth/logout') return logout(request, response);
     if (method === 'POST' && path === '/auth/logout-all') return logoutAll(request, response);
     if (method === 'GET' && path === '/auth/me') return me(request, response);
+    if (method === 'POST' && path === '/ai/requests') return createAiRequest(request, response);
+    if (method === 'GET' && path === '/ai/budgets') return listBudgets(request, response);
+    if (method === 'GET' && path === '/audit-logs') return listAuditLogs(request, response, url);
 
 
     error(response, 404, 'NOT_FOUND', 'Not found');
