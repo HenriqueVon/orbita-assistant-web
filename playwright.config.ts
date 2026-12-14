@@ -15,10 +15,6 @@ const channel = process.env.E2E_CHANNEL ?? 'chrome';
 
 export default defineConfig({
   testDir        : './e2e',
-  // @template:only:start
-  // The pictures of the README are taken only on request (e2e/screenshots.spec.ts).
-  testIgnore     : process.env.SCREENSHOTS ? [] : ['**/screenshots.spec.ts'],
-  // @template:only:end
   // The tests share the state of the fake API, so they run one at a time.
   fullyParallel  : false,
   workers        : 1,

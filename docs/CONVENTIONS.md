@@ -1,4 +1,4 @@
-# Convenções do My Web App
+# Convenções do Órbita
 
 ## 1. Finalidade
 

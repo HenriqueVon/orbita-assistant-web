@@ -89,7 +89,7 @@ test.describe('the protections, as the browser applies them', () => {
 
   test('does not forward a route or a method the allowlist does not have', async ({ page }) => {
     await signIn(page);
-    const headers = { Origin: 'http://localhost:8788', 'X-Requested-With': 'my-web-app' };
+    const headers = { Origin: 'http://localhost:8788', 'X-Requested-With': 'orbita-assistant-web' };
 
     const unknown = await page.request.get('/api/secrets', { headers });
     expect(unknown.status()).toBe(404);

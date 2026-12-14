@@ -2,7 +2,7 @@
 // access token from HttpOnly cookies, so no token is ever visible here.
 
 // `npm run init` sets this value to the name of the project; server/security.ts checks the same one.
-const CSRF_HEADERS = { 'X-Requested-With': 'my-web-app' };
+const CSRF_HEADERS = { 'X-Requested-With': 'orbita-assistant-web' };
 
 export type ValidationIssue = { path: string; message: string; code: string };
 
@@ -98,7 +98,7 @@ let refreshInFlight: Promise<RefreshResult> | null = null;
 function withSessionLock<T>(run: () => Promise<T>): Promise<T> {
   // The DOM types return Promise<Promise<T>> for request(); at runtime the inner promise is awaited.
   return (typeof navigator !== 'undefined' && navigator.locks
-    ? navigator.locks.request('my-web-app-refresh', run)
+    ? navigator.locks.request('orbita-assistant-web-refresh', run)
     : run()) as Promise<T>;
 }
 
@@ -169,23 +169,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return response.json() as Promise<T>;
 }
 
-// @template:login-password:start
 // Signs in with an email and a password. The Function sets the session cookies; the body has no token. A failure is
 // thrown with the code of the API (wrong credentials, too many attempts) and nothing is stored.
 export async function login(email: string, password: string): Promise<void> {
   const response = await send('/api/auth/login', { method: 'POST', body: { email, password } });
   if (!response.ok) throw await toApiError(response);
 }
-// @template:login-password:end
 
-// @template:login-google:start
-// The last step of the Google login: the page /auth/callback sends the code and the state it received. The Function
-// keeps the verifier in a cookie, so the browser never holds it.
-export async function exchangeCode(code: string, state: string): Promise<void> {
-  const response = await send('/api/auth/exchange', { method: 'POST', body: { code, state } });
-  if (!response.ok) throw await toApiError(response);
-}
-// @template:login-google:end
 
 // Logout goes to its own function, without the refresh-and-retry above. The Function always answers 204 and clears the
 // cookies, even if the API could not be told. So a failure here means the request never reached the Function (no

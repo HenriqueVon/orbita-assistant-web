@@ -25,15 +25,12 @@ Elas se aplicam a código, testes, fixtures, documentação, comentários, mensa
 ## Regras para o app
 
 6. **Nenhum token ou chave exposto ao JavaScript.** Os tokens vivem apenas em cookies HttpOnly definidos pelas Functions, que um script não consegue ler (ele ainda pode fazer requisições como o usuário enquanto a página está aberta: a CSP e o escape do React é que limitam isso). O `x-api-key` da API é um segredo das Functions. Nada sensível no JavaScript, no `localStorage`, no `sessionStorage`, em uma variável `VITE_` ou em uma URL.
-   - O único valor em uma URL é o `code` de login de uso único em `/auth/callback`, e a página o remove assim que o lê. <!-- @template:login-google:line -->
 7. **Cookies:** prefixo `__Host-`, `HttpOnly`, `Secure`, `Path=/`, sem `Domain`. Os cookies de sessão são `SameSite=Strict`.
-   - O cookie de login de curta duração (PKCE) é `SameSite=Lax`, porque o retorno do Google é uma navegação entre sites, e ele é apagado depois do uso. <!-- @template:login-google:line -->
 8. **CSRF:** toda requisição `/api` que não seja `GET` ou `HEAD` precisa do mesmo `Origin` e de `X-Requested-With`, com o nome do projeto como valor.
 9. **Allowlist do proxy:** as Functions encaminham apenas os paths conhecidos da API. Nunca a amplie para "tudo". Recuse `.`, `..` e segmentos vazios.
 10. **CSP e headers** em `public/_headers`: `default-src 'self'`, sem script inline e sem estilo inline (`style-src 'self'`, sem `unsafe-inline`), sem imagem `data:`, fontes e assets auto-hospedados, sem framing, `nosniff`, sem referrer, sem indexação. Não os enfraqueça para fazer uma mudança funcionar; reporte. O React define os estilos de que precisa pela API de estilo do DOM, que a política permite.
 11. **Login:**
-   - As credenciais vão para a Function e dela para a API; nunca são armazenadas nem registradas em log, e um login recusado não define cookie. <!-- @template:login-password:line -->
-   - O `code_verifier` e o `state` do PKCE são criados pelas Functions e guardados no cookie HttpOnly. O `state` é comparado antes de o code ser trocado. As URLs de redirecionamento são exatas. <!-- @template:login-google:line -->
+   - As credenciais vão para a Function e dela para a API; nunca são armazenadas nem registradas em log, e um login recusado não define cookie.
 12. **Erros e logs:** as respostas carregam uma mensagem genérica e um código. Os logs carregam um nome de evento e campos seguros apenas: nunca tokens, cookies, codes, verifiers, chaves, senhas, bodies de requisição ou de resposta.
 13. **Comportamento da sessão:** um `503` da API não é um problema de sessão e nunca desloga o usuário; um login ou code recusado nunca dispara um refresh; o logout e o logout por inatividade alcançam todas as abas.
 14. **Entrada:** trate todo valor da API como texto não confiável ao renderizar (apenas o escape do React; sem `dangerouslySetInnerHTML`). Valide no navegador as mesmas regras que a API verifica, pelas mensagens; a API as verifica de novo.

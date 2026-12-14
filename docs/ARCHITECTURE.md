@@ -24,7 +24,7 @@ A página e o `/api` compartilham uma única origem, então não há CORS.
 
 1. A **tela** chama um hook, por exemplo `useExamplePage(page)` (`src/api/examples.ts`).
 2. O **hook** é dono da cache key e chama o `apiRequest`. O `createResource` (`src/api/resource.ts`) constrói as chamadas e os hooks de um recurso que segue as cinco rotas usuais.
-3. O **client HTTP** (`src/api/client.ts`) chama `GET /api/examples?limit=20&offset=0&…`, enviando `X-Requested-With: my-web-app` e os cookies. Ele nunca adiciona um token.
+3. O **client HTTP** (`src/api/client.ts`) chama `GET /api/examples?limit=20&offset=0&…`, enviando `X-Requested-With: orbita-assistant-web` e os cookies. Ele nunca adiciona um token.
 4. O **proxy** (`functions/api/[[path]].ts`) recusa uma escrita entre sites, recusa `.`, `..` e segmentos vazios e qualquer path fora da allowlist (`server/routes.ts`) com `404`, recusa um método que a rota não aceita com `405` e um header `Allow`, devolve `401 AUTH_TOKEN_EXPIRED` quando o cookie de acesso está ausente, recusa um body maior que 1 MiB com `413`, e encaminha método, query, body e `Content-Type`.
 5. A **chamada à API** (`server/upstream.ts`) adiciona `x-api-key` e `Authorization: Bearer <access cookie>`, mais o dispositivo do navegador. Uma falha de rede ou um timeout (10 segundos) vira `503 API_UNAVAILABLE`; uma variável ausente vira `500 BFF_MISCONFIGURED`, registrada em log apenas pelo nome.
 6. A **resposta** volta sem alteração, mantendo apenas `Content-Type` e `Retry-After`, com `Cache-Control: no-store`. Um `Set-Cookie` da API nunca é repassado.
@@ -35,8 +35,7 @@ A página e o `/api` compartilham uma única origem, então não há CORS.
 | Momento | O que acontece |
 |---|---|
 | **Primeiro carregamento** | O `AuthProvider` pergunta `GET /auth/me` (`probeSession`). `200` significa autenticado, e traz o usuário; um `401` que sobrevive ao refresh mostra o login; um `403` mostra "sem acesso"; um `429`, `503` ou falha de rede mostra "indisponível" com um botão de tentar de novo, e o usuário continua autenticado. Uma última atividade com mais de 30 minutos faz logout em vez de abrir o app. |
-| **Login (senha)** | `LoginPage` → `login()` → `POST /api/auth/login` (`functions/api/auth/login.ts`). Em caso de sucesso, a Function define os dois cookies e retorna apenas `expiresIn`; o provider limpa o cache de queries e verifica a sessão. Um login recusado lança o `ApiError`, e a página o mostra pelo código (credenciais erradas, espere antes de tentar de novo). | <!-- @template:login-password:line -->
-| **Login (Google)** | `LoginPage` → `startLogin()` → o navegador vai para `GET /api/auth/google/start`, que cria o verifier do PKCE e o state, guarda os dois no cookie `__Host-app_pkce` (HttpOnly, `SameSite=Lax`, 10 minutos) e redireciona para o serviço de login. O serviço devolve o navegador para `/auth/callback?code&state`. O `CallbackPage` os remove da URL na hora, roda **uma vez** (o code funciona uma vez, e o React roda os efeitos duas vezes em desenvolvimento) e chama `POST /api/auth/exchange`, que compara o state com o cookie, troca o code usando o verifier, define os cookies da sessão e apaga o cookie do PKCE em todo desfecho. A página que o usuário queria fica guardada no `sessionStorage`, só nesta aba, e o `safeReturnPath` aceita apenas um path deste app. O callback é uma rota da SPA e não uma Function que redireciona, então a navegação depois do login parte da própria página do app e os cookies `SameSite=Strict` são enviados. | <!-- @template:login-google:line -->
+| **Login (senha)** | `LoginPage` → `login()` → `POST /api/auth/login` (`functions/api/auth/login.ts`). Em caso de sucesso, a Function define os dois cookies e retorna apenas `expiresIn`; o provider limpa o cache de queries e verifica a sessão. Um login recusado lança o `ApiError`, e a página o mostra pelo código (credenciais erradas, espere antes de tentar de novo). |
 | **Token de acesso expirado** | `401 AUTH_TOKEN_EXPIRED` faz o `apiRequest` chamar `refreshSession()` uma vez e tentar de novo. Apenas um refresh roda por vez: as abas o compartilham por meio de uma promise e do `navigator.locks`, e um logout usa o mesmo lock ([ADR 0003](adr/0003-one-refresh-at-a-time.md)). |
 | **Outros 401** | `AUTH_TOKEN_INVALID`, `AUTH_SESSION_REVOKED` e `AUTH_SESSION_MISSING` não fazem refresh: a sessão acabou e o login é mostrado com uma mensagem. Um refresh que falha por um motivo temporário (`429`, `503`, rede) é lançado para a tela e nunca encerra a sessão. |
 | **403** | `FORBIDDEN` mostra "sem acesso", não o login. |
@@ -52,14 +51,6 @@ A página e o `/api` compartilham uma única origem, então não há CORS.
 *                       NotFoundPage (inside the shell)
 ```
 
-<!-- @template:login-google:start -->
-`/auth/callback` é o `CallbackPage`, o retorno do Google; ele fica fora do shell, como o login.
-
-<!-- @template:login-google:end -->
-<!-- @template:example:start -->
-`/examples` é o `ExamplesPage`, a tela de referência.
-
-<!-- @template:example:end -->
 
 Tudo, exceto as rotas de login, fica dentro de `RequireAuth` e `AppShell`. As seções do menu são listadas uma única vez, em `src/layout/nav-items.ts`, que alimenta o menu lateral, a barra inferior do celular, o título da barra superior e o título da página. No celular, as seções marcadas como `mobile` preenchem a barra inferior e as demais abrem em "Mais".
 
@@ -147,7 +138,5 @@ A API continua verificando tudo por conta própria: a chave, o token e a entrada
 |---|---|---|---|
 | `API_URL` | Functions | variável | URL base da API, com o seu path de versão |
 | `API_KEY` | Functions | **secret** | O `x-api-key` da API |
-| `AUTH_PUBLIC_URL` | Functions | variável | URL base do serviço de login, sem o path de versão; onde o navegador inicia o login | <!-- @template:login-google:line -->
-| `AUTH_CLIENT_ID` | Functions | variável | Client id público deste app no serviço de login | <!-- @template:login-google:line -->
 
 Localmente elas vêm do `.dev.vars`; na Cloudflare, das variáveis e dos secrets criptografados do projeto. Nenhuma variável `VITE_` guarda um segredo.

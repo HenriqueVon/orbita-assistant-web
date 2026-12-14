@@ -8,9 +8,4 @@ export type AllowedRoute = { path: RegExp; methods: string[] };
 export const ALLOWED_ROUTES: AllowedRoute[] = [
   // Who is signed in. It also tells the app whether the session works (src/auth/probe.ts).
   { path: /^auth\/me$/, methods: ['GET'] },
-  // @template:example:start
-  // The example resource. Replace it with the routes of your API.
-  { path: /^examples$/, methods: ['GET', 'POST'] },
-  { path: /^examples\/[^/]+$/, methods: ['GET', 'PATCH', 'DELETE'] },
-  // @template:example:end
 ];

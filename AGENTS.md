@@ -1,4 +1,4 @@
-# My Web App — Instruções para agentes
+# Órbita — Instruções para agentes
 
 As instruções para qualquer agente de IA que programe neste repositório (Claude Code, Codex, Cursor, Copilot e outros): o `CLAUDE.md` importa este arquivo, então há uma única fonte. Como operar aqui: um app React com um backend for the frontend (BFF) nas Cloudflare Pages Functions. As regras ficam em `docs/`; este arquivo não as repete.
 
@@ -33,9 +33,7 @@ Leia o [docs/SECURITY.md](docs/SECURITY.md); estas são as regras a aplicar em t
 - **Nenhum dado pessoal ou de negócio real**, nem mesmo em testes, documentação ou exemplos. Invente valores.
 - Nunca leia, imprima nem faça commit do conteúdo de `.dev.vars` ou `.env*`. Confira que um valor está definido sem mostrá-lo.
 - Nenhum token, API key ou `client_secret` chega ao JavaScript do navegador, ao `localStorage`, a uma variável `VITE_` ou a uma URL. Os tokens vivem nos cookies HttpOnly definidos pelas Functions.
-  - A única exceção é o `code` de login de uso único em `/auth/callback`, removido na hora. <!-- @template:login-google:line -->
 - Toda chamada passa por `/api` e pelo `apiRequest` (`src/api/client.ts`). Nunca chame a API a partir do navegador.
-  - A única visita do navegador a outro serviço é o redirecionamento que inicia o login com Google. <!-- @template:login-google:line -->
 - Uma nova rota de API para o app deve ser adicionada a `server/routes.ts` de propósito, com os métodos que a API define para ela e um teste. Nunca a amplie para "tudo", e nunca permita um método de que a rota não precisa.
 - Mantenha a verificação de CSRF, os atributos dos cookies e a CSP (`public/_headers`). Não enfraqueça nenhum deles para fazer uma tarefa ou um teste passar; reporte.
 - Não registre em log tokens, cookies, códigos, chaves, senhas, bodies de requisição nem valores pessoais. Os logs levam apenas um nome de evento e campos seguros.

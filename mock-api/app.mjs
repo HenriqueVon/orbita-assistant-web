@@ -12,9 +12,6 @@ const MAX_BODY_BYTES = 64 * 1024;
 
 export const DEMO_USER = { id: 'user-demo', name: 'Demo User', email: 'demo@example.com', password: 'demo-password' };
 
-// @template:login-google:start
-const AUTH_CODE_TTL_MS = 5 * 60_000;
-// @template:login-google:end
 
 function sha256(text) {
   return createHash('sha256').update(text).digest();
@@ -70,31 +67,6 @@ function invalid(response, where, issues) {
   });
 }
 
-// @template:example:start
-function checkExample(body, { partial }) {
-  const issues = [];
-  const allowed = new Set(['name', 'description']);
-
-  for (const key of Object.keys(body)) {
-    if (!allowed.has(key)) issues.push({ path: key, message: 'Unrecognized key', code: 'unrecognized_keys' });
-  }
-
-  if (body.name !== undefined || !partial) {
-    if (typeof body.name !== 'string') issues.push({ path: 'name', message: 'Required', code: 'invalid_type' });
-    else if (body.name.length < 3) issues.push({ path: 'name', message: 'Name must have at least 3 characters', code: 'too_small' });
-    else if (body.name.length > 100) issues.push({ path: 'name', message: 'Name must have at most 100 characters', code: 'too_big' });
-  }
-
-  if (body.description !== undefined && body.description !== null) {
-    if (typeof body.description !== 'string') issues.push({ path: 'description', message: 'Expected string', code: 'invalid_type' });
-    else if (body.description.length > 255) issues.push({ path: 'description', message: 'Description must have at most 255 characters', code: 'too_big' });
-  }
-
-  if (partial && Object.keys(body).length === 0) issues.push({ path: '', message: 'At least one field must be provided', code: 'custom' });
-
-  return issues;
-}
-// @template:example:end
 
 // options: apiKey (required), accessTtlSeconds (default 900), refreshDelayMs (default 0: how long the answer of a refresh takes,
 // after the token was already replaced, to make two refreshes at once overlap in a test), allowedRedirectHosts (default:
@@ -102,34 +74,10 @@ function checkExample(body, { partial }) {
 export function createMockApi(options) {
   const accessTtlSeconds = options.accessTtlSeconds ?? 900;
   const refreshDelayMs = options.refreshDelayMs ?? 0;
-  // @template:login-google:start
-  const allowedRedirectHosts = options.allowedRedirectHosts ?? ['localhost', '127.0.0.1'];
-  // @template:login-google:end
 
   const accessTokens = new Map(); // access token -> { userId, sessionId, expiresAt }
   const sessions = new Map(); // session id -> { userId, refreshSecret }
-  // @template:login-password:start
   const failedLogins = new Map(); // email -> { count, firstAt }
-  // @template:login-password:end
-  // @template:login-google:start
-  const authCodes = new Map(); // code -> { challenge, redirectUri, expiresAt }
-  // @template:login-google:end
-  // @template:example:start
-  const examples = new Map();
-  let counter = 0;
-
-  function addExample(name, description) {
-    counter += 1;
-    const now = new Date().toISOString();
-    const example = { id: `example-${counter}`, name, description, createdAt: now, updatedAt: now };
-    examples.set(example.id, example);
-    return example;
-  }
-
-  addExample('First example', 'A record used to show the pattern of a module');
-  addExample('Second example', null);
-  addExample('Third example', 'Delete it, edit it or create more');
-  // @template:example:end
 
   function issueTokens(userId, sessionId) {
     const session = sessions.get(sessionId);
@@ -182,7 +130,6 @@ export function createMockApi(options) {
     return access;
   }
 
-  // @template:login-password:start
   async function login(request, response) {
     const body = await readJson(request);
     const email = typeof body.value?.email === 'string' ? body.value.email.toLowerCase() : '';
@@ -205,58 +152,7 @@ export function createMockApi(options) {
     failedLogins.delete(email);
     json(response, 200, startSession(DEMO_USER.id));
   }
-  // @template:login-password:end
 
-  // @template:login-google:start
-  // The page of the sign-in service. The real one sends the browser to Google; this one signs in the demo user at once
-  // and goes back to the app with a code, like the real one does after Google.
-  function startGoogle(url, response) {
-    const params = url.searchParams;
-    const redirectUri = params.get('redirect_uri') ?? '';
-    const state = params.get('state') ?? '';
-    const challenge = params.get('code_challenge') ?? '';
-
-    let redirect;
-    try {
-      redirect = new URL(redirectUri);
-    } catch {
-      return error(response, 400, 'BAD_REQUEST', 'Invalid redirect_uri');
-    }
-
-    // Redirect URLs are exact: a real service compares them with the ones registered for the client.
-    if (!allowedRedirectHosts.includes(redirect.hostname) || redirect.pathname !== '/auth/callback' || redirect.search !== '') {
-      return error(response, 400, 'BAD_REQUEST', 'redirect_uri is not registered');
-    }
-
-    if (!params.get('client_id') || state === '' || challenge === '' || params.get('code_challenge_method') !== 'S256') {
-      return error(response, 400, 'BAD_REQUEST', 'Missing client_id, state or PKCE challenge');
-    }
-
-    const code = `code_${randomToken()}`;
-    authCodes.set(code, { challenge, redirectUri, expiresAt: Date.now() + AUTH_CODE_TTL_MS });
-
-    redirect.searchParams.set('code', code);
-    redirect.searchParams.set('state', state);
-    empty(response, 302, { Location: redirect.toString() });
-  }
-
-  async function exchangeCode(request, response) {
-    const body = await readJson(request);
-    const { code, codeVerifier, redirectUri } = body.value ?? {};
-    const entry = typeof code === 'string' ? authCodes.get(code) : undefined;
-
-    // A code works once, whatever the outcome.
-    if (typeof code === 'string') authCodes.delete(code);
-
-    const challenge = typeof codeVerifier === 'string' ? createHash('sha256').update(codeVerifier).digest('base64url') : '';
-
-    if (!body.ok || !entry || entry.expiresAt <= Date.now() || entry.redirectUri !== redirectUri || !safeEqual(challenge, entry.challenge)) {
-      return error(response, 401, 'AUTH_CODE_INVALID', 'Invalid code');
-    }
-
-    json(response, 200, startSession(DEMO_USER.id));
-  }
-  // @template:login-google:end
 
   async function refresh(request, response) {
     const body = await readJson(request);
@@ -311,48 +207,6 @@ export function createMockApi(options) {
     json(response, 200, { id, name, email });
   }
 
-  // @template:example:start
-  function listExamples(url, response) {
-    const params = url.searchParams;
-    const limit = Number(params.get('limit') ?? 100);
-    const offset = Number(params.get('offset') ?? 0);
-    const orderBy = params.get('orderBy') ?? 'createdAt';
-    const direction = params.get('orderDirection') === 'desc' ? -1 : 1;
-
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return invalid(response, 'query', [{ path: 'limit', message: 'Must be between 1 and 100', code: 'too_big' }]);
-    if (!Number.isInteger(offset) || offset < 0) return invalid(response, 'query', [{ path: 'offset', message: 'Must be 0 or more', code: 'too_small' }]);
-    if (!['id', 'name', 'createdAt'].includes(orderBy)) return invalid(response, 'query', [{ path: 'orderBy', message: 'Invalid option', code: 'invalid_value' }]);
-
-    const all = [...examples.values()].sort((a, b) => direction * (String(a[orderBy]).localeCompare(String(b[orderBy])) || a.id.localeCompare(b.id, 'en', { numeric: true })));
-
-    json(response, 200, { items: all.slice(offset, offset + limit), total: all.length });
-  }
-
-  function hasName(name, exceptId) {
-    return [...examples.values()].some((example) => example.id !== exceptId && example.name.toLowerCase() === name.toLowerCase());
-  }
-
-  async function writeExample(request, response, id) {
-    const body = await readJson(request);
-    const partial = id !== undefined;
-    const issues = body.ok ? checkExample(body.value, { partial }) : [{ path: '', message: 'Body must be a JSON object', code: 'invalid_type' }];
-    if (issues.length > 0) return invalid(response, 'body', issues);
-
-    const { name, description } = body.value;
-    if (name !== undefined && hasName(name, id)) return error(response, 409, 'CONFLICT', 'Example name already exists!');
-
-    if (id === undefined) {
-      return json(response, 201, addExample(name, description ?? null));
-    }
-
-    const example = examples.get(id);
-    if (name !== undefined) example.name = name;
-    if (description !== undefined) example.description = description;
-    example.updatedAt = new Date().toISOString();
-
-    json(response, 200, example);
-  }
-  // @template:example:end
 
   async function handle(request, response) {
     const url = new URL(request.url ?? '/', 'http://mock.local');
@@ -368,37 +222,12 @@ export function createMockApi(options) {
       return error(response, 401, 'UNAUTHORIZED', 'Missing or invalid x-api-key');
     }
 
-    // @template:login-password:start
     if (method === 'POST' && path === '/auth/login') return login(request, response);
-    // @template:login-password:end
-    // @template:login-google:start
-    if (method === 'GET' && path === '/auth/google') return startGoogle(url, response);
-    if (method === 'POST' && path === '/auth/exchange-code') return exchangeCode(request, response);
-    // @template:login-google:end
     if (method === 'POST' && path === '/auth/refresh') return refresh(request, response);
     if (method === 'POST' && path === '/auth/logout') return logout(request, response);
     if (method === 'POST' && path === '/auth/logout-all') return logoutAll(request, response);
     if (method === 'GET' && path === '/auth/me') return me(request, response);
 
-    // @template:example:start
-    const match = /^\/examples(?:\/([^/]+))?$/.exec(path);
-    if (match) {
-      if (!authenticate(request, response)) return;
-
-      const id = match[1];
-      if (id === undefined && method === 'GET') return listExamples(url, response);
-      if (id === undefined && method === 'POST') return writeExample(request, response);
-
-      const example = id === undefined ? undefined : examples.get(id);
-      if (id !== undefined && !example) return error(response, 404, 'NOT_FOUND', 'Resource not found');
-      if (method === 'GET') return json(response, 200, example);
-      if (method === 'PATCH') return writeExample(request, response, id);
-      if (method === 'DELETE') {
-        examples.delete(id);
-        return empty(response, 204);
-      }
-    }
-    // @template:example:end
 
     error(response, 404, 'NOT_FOUND', 'Not found');
   }
