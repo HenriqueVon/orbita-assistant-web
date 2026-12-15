@@ -168,6 +168,14 @@ function ResultCard({ result, note }: { result: AiRequestResult; note?: string }
           <dt className="text-label-sm text-on-surface-variant">{t('ai.result.reason')}</dt>
           <dd className="text-on-surface">{result.reason}</dd>
         </div>
+        <div>
+          <dt className="text-label-sm text-on-surface-variant">{t('ai.result.masked')}</dt>
+          <dd className="text-on-surface">
+            {result.masked.cpf + result.masked.email === 0
+              ? t('ai.result.maskedNone')
+              : t('ai.result.maskedCounts', { cpf: result.masked.cpf, email: result.masked.email })}
+          </dd>
+        </div>
       </dl>
 
       <p className="whitespace-pre-wrap rounded-lg bg-surface-container px-4 py-3 text-body-md text-on-surface">{result.output}</p>

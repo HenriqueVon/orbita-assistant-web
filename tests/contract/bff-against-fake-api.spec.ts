@@ -217,6 +217,21 @@ describe('the requests to the AI against the fake API', () => {
     expect(await long.json()).toMatchObject({ model: 'orbita-pro', complexity: 3, costCents: 25, reason: 'complexidade 3 >= 3: modelo avançado' });
   });
 
+  it('should count the CPFs and e-mails masked before the model, never return them, and keep the cost of the text as sent', async () => {
+    const browser = await signedIn();
+    // Synthetic values only
+    const input = 'Cliente pessoa.exemplo@example.com, CPF 000.000.000-00, pediu a segunda via do boleto.';
+
+    const res = await ask(browser, { teamId: 'team-support', taskType: 'summarize', input });
+    const body = await res.json() as { output: string };
+
+    expect(res.status).toBe(200);
+    expect(body).toMatchObject({ masked: { cpf: 1, email: 1 }, costCents: 3 });
+    expect(body.output).toContain('com 58 caracteres');
+    expect(JSON.stringify(body)).not.toContain('000.000.000-00');
+    expect(JSON.stringify(body)).not.toContain('pessoa.exemplo@example.com');
+  });
+
   it('should warn at 80% of the budget, then block with BUDGET_EXCEEDED and keep what was already spent', async () => {
     const browser = await signedIn();
     // A code review of 1,000 characters costs 15 cents; the engineering team has 60.

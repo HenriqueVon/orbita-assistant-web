@@ -19,6 +19,12 @@ export type Budget = {
   warning        : boolean;
 };
 
+// How many values the Gateway masked before the model. Only counts: the values never come back.
+export type MaskedCounts = {
+  cpf   : number;
+  email : number;
+};
+
 // What the Gateway answers: the model it picked, why, and the simulated cost. `output` is the simulated answer.
 export type AiRequestResult = {
   teamId     : string;
@@ -28,6 +34,7 @@ export type AiRequestResult = {
   reason     : string;
   costCents  : number;
   output     : string;
+  masked     : MaskedCounts;
   budget     : Budget;
 };
 
