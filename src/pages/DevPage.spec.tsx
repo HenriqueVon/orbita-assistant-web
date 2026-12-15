@@ -16,6 +16,7 @@ const result = {
   reason     : 'complexidade 3 >= 3: modelo avançado',
   costCents  : 15,
   output     : '[orbita-pro] Resposta simulada para uma tarefa de revisão de código com 1023 caracteres.',
+  masked     : { cpf: 0, email: 0 },
   budget     : { limitCents: 500, usedCents: 15, remainingCents: 485, warning: false },
 };
 

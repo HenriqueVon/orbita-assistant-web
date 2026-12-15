@@ -278,6 +278,21 @@ export function createMockApi(options) {
     });
   }
 
+  // Like the Gateway (its ADR 0010): e-mails, then CPFs of 11 digits with or without `.` and `-`, are replaced before
+  // the model. The route and the cost stay on the input as it was sent; the simulated answer counts the masked text.
+  function mask(text) {
+    const masked = { cpf: 0, email: 0 };
+    const withoutEmails = text.replace(/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,24}(?![A-Za-z0-9-])/g, () => {
+      masked.email += 1;
+      return '[EMAIL]';
+    });
+    const withoutCpfs = withoutEmails.replace(/(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g, () => {
+      masked.cpf += 1;
+      return '[CPF]';
+    });
+    return { text: withoutCpfs, masked };
+  }
+
   // Like the Gateway: the model is chosen from the type of the task and the size of the input.
   function route(taskType, inputLength) {
     const complexity = TASK_BASE_COMPLEXITY[taskType] + Math.min(Math.floor(inputLength / 1000), 3);
@@ -329,6 +344,7 @@ export function createMockApi(options) {
     }
 
     budgetUsed.set(team.id, used + decision.costCents);
+    const sent = mask(value.input);
     audit(user, team, 'SUCCESS', value.taskType, { ...details, costCents: decision.costCents });
 
     json(response, 200, {
@@ -338,7 +354,8 @@ export function createMockApi(options) {
       complexity : decision.complexity,
       reason     : decision.reason,
       costCents  : decision.costCents,
-      output     : `[${decision.model}] Resposta simulada para uma tarefa de ${TASK_LABELS[value.taskType]} com ${value.input.length} caracteres.`,
+      output     : `[${decision.model}] Resposta simulada para uma tarefa de ${TASK_LABELS[value.taskType]} com ${sent.text.length} caracteres.`,
+      masked     : sent.masked,
       budget     : (({ limitCents, usedCents, remainingCents, warning }) => ({ limitCents, usedCents, remainingCents, warning }))(budgetOf(team.id)),
     });
   }

@@ -23,6 +23,7 @@ const result = {
   reason     : 'complexidade 1 < 3: modelo econômico',
   costCents  : 3,
   output     : '[orbita-lite] Resposta simulada para uma tarefa de resumo com 11 caracteres.',
+  masked     : { cpf: 0, email: 0 },
   budget     : { limitCents: 500, usedCents: 103, remainingCents: 397, warning: false },
 };
 
@@ -66,6 +67,18 @@ describe('OfficePage', () => {
     expect(screen.getByText('Simulated')).toBeTruthy();
     expect(screen.getByText(/no real model was called/)).toBeTruthy();
     expect(calls.find((call) => call.key === 'POST /ai/requests')?.body).toEqual({ teamId: 'team-1', taskType: 'summarize', input: 'hello world' });
+    expect(screen.getByText('Personal data masked before the model')).toBeTruthy();
+    expect(screen.getByText('None found')).toBeTruthy();
+  });
+
+  it('should say how many CPFs and e-mails the Gateway masked before the model', async () => {
+    stubApi({ 'GET /ai/budgets': { body: budgets }, 'POST /ai/requests': { body: { ...result, masked: { cpf: 1, email: 2 } } } });
+    renderSignedIn(<OfficePage />, user);
+
+    await userEvent.type(screen.getByLabelText('Text'), 'hello world');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByText('CPF: 1 · e-mail: 2')).toBeTruthy();
   });
 
   it('should send the team and the task that were chosen', async () => {
