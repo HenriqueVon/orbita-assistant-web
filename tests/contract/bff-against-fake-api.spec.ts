@@ -192,6 +192,13 @@ describe('the API key', () => {
     expect(response.status).toBe(401);
     expect(await response.json()).toMatchObject({ code: 'UNAUTHORIZED' });
   });
+
+  it('should also refuse a wrong key with 401 UNAUTHORIZED, never 403: that one means a signed-in user without access', async () => {
+    const response = await fetch(`${env.API_URL}/auth/me`, { headers: { 'x-api-key': 'not-the-key', Authorization: 'Bearer anything' } });
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
 });
 
 // A browser signed in as another account of the fake API.
