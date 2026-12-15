@@ -13,6 +13,13 @@ if (!existsSync('.dev.vars')) copyFileSync('.dev.vars.example', '.dev.vars');
 const PORT = 8788;
 const channel = process.env.E2E_CHANNEL ?? 'chrome';
 
+// The app opens in Portuguese for everyone, and the specs look for the English texts. Each test starts with English
+// saved in the browser, as a user who picked it in the switch would. language.spec.ts starts without it, to prove the default.
+const ENGLISH_SAVED = {
+  cookies : [],
+  origins : [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: 'orbita-assistant-web:language', value: 'en' }] }],
+};
+
 export default defineConfig({
   testDir        : './e2e',
   // The tests share the state of the fake API, so they run one at a time.
@@ -25,9 +32,10 @@ export default defineConfig({
   expect         : { timeout: 7_000 },
 
   use: {
-    baseURL    : `http://localhost:${PORT}`,
-    trace      : 'retain-on-failure',
-    screenshot : 'only-on-failure',
+    baseURL      : `http://localhost:${PORT}`,
+    storageState : ENGLISH_SAVED,
+    trace        : 'retain-on-failure',
+    screenshot   : 'only-on-failure',
   },
 
   projects: [
@@ -53,7 +61,9 @@ export default defineConfig({
       reuseExistingServer : !process.env.CI,
     },
     {
-      command             : `npm run build && npx wrangler pages dev dist --port ${PORT}`,
+      // API_URL is pinned to the fake API: the tests must never reach the Gateway that a developer may have put in .dev.vars
+      // (which also holds that Gateway's key, and which this command never reads or prints).
+      command             : `npm run build && npx wrangler pages dev dist --port ${PORT} --binding API_URL=http://localhost:4010/v1/api`,
       port                : PORT,
       timeout             : 180_000,
       reuseExistingServer : !process.env.CI,
