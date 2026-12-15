@@ -1,8 +1,8 @@
-# Architecture
+# Arquitetura
 
-How the app is built today. Why it is built this way is in [adr/](adr/README.md); what the API must provide is in [API-CONTRACT.md](API-CONTRACT.md); the security rules are in [SECURITY.md](SECURITY.md).
+Como o app é construído hoje. Por que ele é construído assim está em [adr/](adr/README.md); o que a API deve fornecer está em [API-CONTRACT.md](API-CONTRACT.md); as regras de segurança estão em [SECURITY.md](SECURITY.md).
 
-## 1. Parts
+## 1. Partes
 
 ```
 ┌─────────────── browser ───────────────┐      ┌──── Cloudflare Pages ────┐      ┌──── API ────┐
@@ -13,79 +13,73 @@ How the app is built today. Why it is built this way is in [adr/](adr/README.md)
 └────────────────────────────────────────┘      └──────────────────────────┘      └─────────────┘
 ```
 
-- **SPA** (`src/`): Vite, React, React Router, TanStack Query and Tailwind. Built into `dist/` and served as static files.
-- **Functions** (`functions/` and `server/`): Cloudflare Pages Functions, the backend for the frontend (BFF). They own the tokens and the API key ([ADR 0001](adr/0001-bff-with-httponly-cookies.md)).
-- **API**: a separate project. What the Functions expect from it is in [API-CONTRACT.md](API-CONTRACT.md).
-- **Fake API** (`mock-api/`): the stand-in for development, tests and CI ([ADR 0005](adr/0005-fake-api.md)).
+- **SPA** (`src/`): Vite, React, React Router, TanStack Query e Tailwind. Compilada em `dist/` e servida como arquivos estáticos.
+- **Functions** (`functions/` e `server/`): Cloudflare Pages Functions, o backend for the frontend (BFF). Elas são donas dos tokens e da API key ([ADR 0001](adr/0001-bff-with-httponly-cookies.md)).
+- **API**: um projeto separado. O que as Functions esperam dela está em [API-CONTRACT.md](API-CONTRACT.md).
+- **API falsa** (`mock-api/`): o substituto para desenvolvimento, testes e CI ([ADR 0005](adr/0005-fake-api.md)).
 
-The page and `/api` share one origin, so there is no CORS.
+A página e o `/api` compartilham uma única origem, então não há CORS.
 
-## 2. A request, end to end
+## 2. Uma requisição, de ponta a ponta
 
-1. **Screen** calls a hook, for example `useExamplePage(page)` (`src/api/examples.ts`).
-2. **Hook** owns the cache key and calls `apiRequest`. `createResource` (`src/api/resource.ts`) builds the calls and hooks of a resource that follows the five usual routes.
-3. **HTTP client** (`src/api/client.ts`) calls `GET /api/examples?limit=20&offset=0&…`, sending `X-Requested-With: my-web-app` and the cookies. It never adds a token.
-4. **Proxy** (`functions/api/[[path]].ts`) refuses a cross-site write, refuses `.`, `..` and empty segments and any path outside the allowlist (`server/routes.ts`) with `404`, refuses a method that the route does not accept with `405` and an `Allow` header, returns `401 AUTH_TOKEN_EXPIRED` when the access cookie is missing, refuses a body larger than 1 MiB with `413`, and forwards method, query, body and `Content-Type`.
-5. **API call** (`server/upstream.ts`) adds `x-api-key` and `Authorization: Bearer <access cookie>`, plus the device of the browser. A network failure or a timeout (10 seconds) becomes `503 API_UNAVAILABLE`; a missing variable becomes `500 BFF_MISCONFIGURED`, logged by name only.
-6. **Response** goes back unchanged, keeping only `Content-Type` and `Retry-After`, with `Cache-Control: no-store`. A `Set-Cookie` of the API is never passed on.
-7. **In the browser** a non-2xx response becomes an `ApiError` (status, `code`, `retryAfter`, validation `issues`), and the screen shows it with `errorMessage`, by code, in the language of the user.
+1. A **tela** chama um hook, por exemplo `useTeamBudgets()` (`src/api/ai.ts`).
+2. O **hook** é dono da cache key e chama o `apiRequest`. O `createResource` (`src/api/resource.ts`) constrói as chamadas e os hooks de um recurso que segue as cinco rotas usuais.
+3. O **client HTTP** (`src/api/client.ts`) chama `GET /api/ai/budgets`, enviando `X-Requested-With: orbita-assistant-web` e os cookies. Ele nunca adiciona um token.
+4. O **proxy** (`functions/api/[[path]].ts`) recusa uma escrita entre sites, recusa `.`, `..` e segmentos vazios e qualquer path fora da allowlist (`server/routes.ts`) com `404`, recusa um método que a rota não aceita com `405` e um header `Allow`, devolve `401 AUTH_TOKEN_EXPIRED` quando o cookie de acesso está ausente, recusa um body maior que 1 MiB com `413`, e encaminha método, query, body e `Content-Type`.
+5. A **chamada à API** (`server/upstream.ts`) adiciona `x-api-key` e `Authorization: Bearer <access cookie>`, mais o dispositivo do navegador. Uma falha de rede ou um timeout (10 segundos) vira `503 API_UNAVAILABLE`; uma variável ausente vira `500 BFF_MISCONFIGURED`, registrada em log apenas pelo nome.
+6. A **resposta** volta sem alteração, mantendo apenas `Content-Type` e `Retry-After`, com `Cache-Control: no-store`. Um `Set-Cookie` da API nunca é repassado.
+7. **No navegador**, uma resposta não 2xx vira um `ApiError` (status, `code`, `retryAfter`, `issues` de validação), e a tela a mostra com o `errorMessage`, pelo código, no idioma do usuário.
 
-## 3. Session
+## 3. Sessão
 
-| Moment | What happens |
+| Momento | O que acontece |
 |---|---|
-| **First load** | `AuthProvider` asks `GET /auth/me` (`probeSession`). `200` means signed in, and gives the user; a `401` that survives the refresh shows the login; a `403` shows "no access"; a `429`, `503` or network failure shows "unavailable" with a retry button, and the user stays signed in. A last activity older than 30 minutes logs out instead of opening the app. |
-| **Login (password)** | `LoginPage` → `login()` → `POST /api/auth/login` (`functions/api/auth/login.ts`). On success the Function sets both cookies and returns only `expiresIn`; the provider clears the query cache and checks the session. A refused login throws the `ApiError`, and the page shows it by code (wrong credentials, wait before trying again). | <!-- @template:login-password:line -->
-| **Login (Google)** | `LoginPage` → `startLogin()` → the browser goes to `GET /api/auth/google/start`, which creates the PKCE verifier and the state, keeps both in the `__Host-app_pkce` cookie (HttpOnly, `SameSite=Lax`, 10 minutes) and redirects to the sign-in service. The service sends the browser back to `/auth/callback?code&state`. `CallbackPage` removes them from the URL at once, runs **once** (the code works once, and React runs effects twice in development) and calls `POST /api/auth/exchange`, which compares the state with the cookie, exchanges the code with the verifier, sets the session cookies and deletes the PKCE cookie on every outcome. The page the user wanted is kept in `sessionStorage`, in this tab only, and `safeReturnPath` accepts only a path of this app. The callback is a route of the SPA and not a Function that redirects, so the navigation after the login starts from the app's own page and the `SameSite=Strict` cookies are sent. | <!-- @template:login-google:line -->
-| **Access token expired** | `401 AUTH_TOKEN_EXPIRED` makes `apiRequest` call `refreshSession()` once and retry. Only one refresh runs at a time: tabs share it through a promise and `navigator.locks`, and a logout takes the same lock ([ADR 0003](adr/0003-one-refresh-at-a-time.md)). |
-| **Other 401s** | `AUTH_TOKEN_INVALID`, `AUTH_SESSION_REVOKED` and `AUTH_SESSION_MISSING` do not refresh: the session is over and the login is shown with a message. A refresh that fails for a temporary reason (`429`, `503`, network) is thrown to the screen and never ends the session. |
-| **403** | `FORBIDDEN` shows "no access", not the login. |
-| **Logout** | `POST /api/auth/logout` revokes the session and clears the cookies; the Function always answers `204`. If the request never reaches the Function (no connection), the cookies are still valid and JavaScript cannot clear them, so the session is **kept** and the screen says so, instead of showing a login page that a reload would bypass. "Sign out of all devices" calls `/api/auth/logout-all` after a confirmation and clears the cookies only on success. |
-| **Idle** | After 30 minutes without interaction in any tab, with a warning in the last minute, the app logs out. The last-activity time is shared by every tab in `localStorage`. The screen closes even when the logout cannot be sent (the user is away); the idle time is still over when the app opens again, so the logout is sent then. |
-| **Other tabs** | A logout is posted on a `BroadcastChannel`; the other tabs clear their cache and show the login. |
+| **Primeiro carregamento** | O `AuthProvider` pergunta `GET /auth/me` (`probeSession`). `200` significa autenticado, e traz o usuário; um `401` que sobrevive ao refresh mostra o login; um `403` mostra "sem acesso"; um `429`, `503` ou falha de rede mostra "indisponível" com um botão de tentar de novo, e o usuário continua autenticado. Uma última atividade com mais de 30 minutos faz logout em vez de abrir o app. |
+| **Login (senha)** | `LoginPage` → `login()` → `POST /api/auth/login` (`functions/api/auth/login.ts`). Em caso de sucesso, a Function define os dois cookies e retorna apenas `expiresIn`; o provider limpa o cache de queries e verifica a sessão. Um login recusado lança o `ApiError`, e a página o mostra pelo código (credenciais erradas, espere antes de tentar de novo). |
+| **Token de acesso expirado** | `401 AUTH_TOKEN_EXPIRED` faz o `apiRequest` chamar `refreshSession()` uma vez e tentar de novo. Apenas um refresh roda por vez: as abas o compartilham por meio de uma promise e do `navigator.locks`, e um logout usa o mesmo lock ([ADR 0003](adr/0003-one-refresh-at-a-time.md)). |
+| **Outros 401** | `AUTH_TOKEN_INVALID`, `AUTH_SESSION_REVOKED` e `AUTH_SESSION_MISSING` não fazem refresh: a sessão acabou e o login é mostrado com uma mensagem. Um refresh que falha por um motivo temporário (`429`, `503`, rede) é lançado para a tela e nunca encerra a sessão. |
+| **403** | `FORBIDDEN` mostra "sem acesso", não o login. |
+| **Logout** | `POST /api/auth/logout` revoga a sessão e limpa os cookies; a Function sempre responde `204`. Se a requisição nunca chega à Function (sem conexão), os cookies ainda são válidos e o JavaScript não consegue limpá-los, então a sessão é **mantida** e a tela diz isso, em vez de mostrar uma página de login que um reload contornaria. "Sair de todos os dispositivos" chama `/api/auth/logout-all` depois de uma confirmação e limpa os cookies apenas em caso de sucesso. |
+| **Inatividade** | Depois de 30 minutos sem interação em qualquer aba, com um aviso no último minuto, o app faz logout. O horário da última atividade é compartilhado por todas as abas no `localStorage`. A tela fecha mesmo quando o logout não pode ser enviado (o usuário está ausente); o tempo de inatividade continua vencido quando o app abre de novo, então o logout é enviado nesse momento. |
+| **Outras abas** | Um logout é publicado em um `BroadcastChannel`; as outras abas limpam o cache e mostram o login. |
 
-## 4. Routes
+## 4. Rotas
 
 ```
 /login                  LoginPage
 /                       HomePage
+/office                 OfficePage (resumir, redigir, classificar)
+/dev                    DevPage (revisar código)
+/audit                  AuditPage (só TENANT_ADMIN: o item some do menu para um MEMBER)
 *                       NotFoundPage (inside the shell)
 ```
 
-<!-- @template:login-google:start -->
-`/auth/callback` is `CallbackPage`, the return from Google; it sits outside the shell, like the login.
 
-<!-- @template:login-google:end -->
-<!-- @template:example:start -->
-`/examples` is `ExamplesPage`, the reference screen.
+Tudo, exceto as rotas de login, fica dentro de `RequireAuth` e `AppShell`. As seções do menu são listadas uma única vez, em `src/layout/nav-items.ts`, que alimenta o menu lateral, a barra inferior do celular, o título da barra superior e o título da página. No celular, as seções marcadas como `mobile` preenchem a barra inferior e as demais abrem em "Mais".
 
-<!-- @template:example:end -->
+## 5. Telas
 
-Everything except the login routes sits inside `RequireAuth` and `AppShell`. The sections of the menu are listed once, in `src/layout/nav-items.ts`, which feeds the side menu, the bottom bar of the phone, the title of the top bar and the title of the page. On a phone the sections marked `mobile` fill the bottom bar and the others open from "More".
+Uma tela é uma pasta em `src/pages/<name>/` feita de alguns blocos compartilhados e do seu próprio código explícito, sem um objeto de configuração que construa a página:
 
-## 5. Screens
+- `PagedListScreen`: o cabeçalho com o botão de criar, a escolha entre tabela ou cards (`ViewToggle`, guardada neste navegador), as páginas, e os estados de carregamento, erro e vazio. A API pagina a lista e a tela mostra uma página por vez; a página anterior continua visível, esmaecida, enquanto a próxima carrega.
+- `FormDialog` (criar e editar, em um modal) com `TextField` e `TextAreaField`, que ligam o rótulo, o controle e a mensagem para leitores de tela. Uma validação que falha move o foco para o primeiro campo com erro.
+- `ConfirmDialog` para exclusões, e o toast (`useToast`) para a mensagem depois de um sucesso.
+- `useRecordDialogs`: qual diálogo está aberto e para qual registro.
 
-A screen is a folder in `src/pages/<name>/` made of a few shared blocks and its own explicit code, with no configuration object that builds the page:
+Como uma tela escreve: os campos são verificados no navegador com os limites da API (`src/lib/validation.ts`); uma edição envia apenas os campos que mudaram (`changedFields`); um `409` é explicado pela operação (`saveErrorMessage`).
 
-- `PagedListScreen`: the header with the create button, the choice of table or cards (`ViewToggle`, kept in this browser), the pages, and the loading, error and empty states. The API pages the list and the screen shows one page at a time; the previous page stays visible, dimmed, while the next one loads.
-- `FormDialog` (create and edit, in a modal) with `TextField` and `TextAreaField`, which tie the label, the control and the message together for screen readers. A failed validation moves the focus to the first field with an error.
-- `ConfirmDialog` for deletes, and the toast (`useToast`) for the message after a success.
-- `useRecordDialogs`: which dialog is open and for which record.
+## 6. Camada de dados
 
-How a screen writes: the fields are checked in the browser with the limits of the API (`src/lib/validation.ts`); an edit sends only the fields that changed (`changedFields`); a `409` is explained by the operation (`saveErrorMessage`).
+- Um módulo por recurso em `src/api/`, com seus tipos, query keys e hooks. Os tipos espelham a API.
+- Query client (`src/App.tsx`): dados frescos por 30 segundos, sem refetch no foco da janela, uma nova tentativa exceto em um 4xx, mutations nunca repetidas.
+- Toda mudança invalida o que o recurso guardou em cache, para que a tela mostre o que foi salvo.
+- Dinheiro, datas e números do seu domínio passam por helpers em `src/lib/` e `src/i18n/use-format.ts`, nunca formatados à mão em uma tela.
 
-## 6. Data layer
+## 7. Idiomas
 
-- One module per resource in `src/api/`, with its types, query keys and hooks. Types mirror the API.
-- Query client (`src/App.tsx`): data fresh for 30 seconds, no refetch on window focus, one retry except on a 4xx, mutations never retried.
-- Every change invalidates what the resource cached, so the screen shows what was saved.
-- Money, dates and numbers of your domain go through helpers in `src/lib/` and `src/i18n/use-format.ts`, never formatted by hand in a screen.
+A interface está em português (pt-BR) ou em inglês. Ela abre sempre em português, sem olhar o idioma do navegador, e só muda quando o usuário escolhe English no seletor, que fica salvo no navegador. O `src/i18n/` guarda a camada: `messages/` tem o dicionário em áreas, cada uma escrita para os dois idiomas com o `defineMessages` (uma chave ausente em um idioma não compila), o `I18nProvider` guarda o idioma (o salvo neste navegador, senão o português) e o `lang` da página, e o `useT()` e o `useI18n()` dão o `t(key, params)` e o `tx(key, nodes)` (para um texto com um elemento dentro, como um nome em negrito). Os helpers fora do React recebem o `t` (`errorMessage`, `validateText`), e o `createTranslator(language)` dá um aos testes. O `src/i18n/i18n.spec.ts` confere que os dois idiomas têm as mesmas chaves e placeholders.
 
-## 7. Languages
-
-The interface is in English or Portuguese (pt-BR), chosen by the user. `src/i18n/` holds the layer: `messages/` has the dictionary in areas, each written for both languages with `defineMessages` (a key missing in one language does not compile), `I18nProvider` keeps the language (the one saved in this browser, else the one of the browser, else English) and the `lang` of the page, and `useT()` and `useI18n()` give `t(key, params)` and `tx(key, nodes)` (for a text with an element inside, such as a name in bold). Helpers outside React receive `t` (`errorMessage`, `validateText`), and `createTranslator(language)` gives one to the tests. `src/i18n/i18n.spec.ts` checks that both languages have the same keys and placeholders.
-
-## 8. Folders
+## 8. Pastas
 
 ```
 functions/api/        auth/login.ts, auth/google/start.ts, auth/exchange.ts, auth/refresh.ts, auth/logout.ts,
@@ -106,7 +100,7 @@ src/                  main.tsx, App.tsx (providers and routes), index.css (token
                       PagedListScreen, Pagination, ViewToggle, ToastProvider, record-dialogs
   lib/                errors, storage, validation, changed-fields
   i18n/               the language layer and the dictionary
-  pages/              LoginPage, CallbackPage, HomePage, NoAccessPage, UnavailablePage, NotFoundPage, one folder per screen
+  pages/              LoginPage, HomePage, OfficePage, DevPage, AuditPage, NoAccessPage, UnavailablePage, NotFoundPage; pages/ai/ has what Office and Dev share
 tests/bff/            the Functions, with a mocked fetch
 tests/contract/       the Functions against the fake API, with no mock
 tests/repo/           guardrails for a repository that may be public
@@ -115,39 +109,37 @@ public/               _headers (CSP, security headers, caching), robots.txt, fav
 .github/              CI, Dependabot, pull request template
 ```
 
-Tests and helper code stay out of `functions/`, because Pages turns every file there into a route.
+Testes e código auxiliar ficam fora de `functions/`, porque o Pages transforma todo arquivo ali em uma rota.
 
-## 9. Security layers
+## 9. Camadas de segurança
 
-| Layer | Where | What it does |
+| Camada | Onde | O que faz |
 |---|---|---|
-| Cookies | `server/cookies.ts` | `__Host-` prefix, HttpOnly, Secure, `Path=/`; session `SameSite=Strict` |
-| CSRF | `server/security.ts` | Writes need the same `Origin` and `X-Requested-With` |
-| Allowlist | `server/routes.ts`, `functions/api/[[path]].ts` | Only the listed paths, each with its own methods; no path traversal; a request body of at most 1 MiB |
-| Secrets | Pages environment | `API_KEY` exists only in the Functions |
-| Headers | `public/_headers` | CSP `'self'` for every directive (no `unsafe-inline`, no `data:`; checked by `tests/repo/csp.spec.ts`), HSTS, no framing, `nosniff`, no referrer, no indexing |
-| Guardrails | `tests/repo/` | `.dev.vars` ignored, examples hold placeholders, no secret patterns in tracked files, no secret in a `VITE_` variable |
-| Idle logout | `src/auth/` | Logout after 30 minutes without interaction, in every tab |
-| Responses | `passThrough`, `jsonResponse` | `Cache-Control: no-store`; only `Content-Type` and `Retry-After` are passed on; never `Set-Cookie` |
-| Browser | `src/` | No token or key in JavaScript, storage or URLs; React escaping only; the return path and the callback parameters are validated before use |
+| Cookies | `server/cookies.ts` | Prefixo `__Host-`, HttpOnly, Secure, `Path=/`; sessão `SameSite=Strict` |
+| CSRF | `server/security.ts` | As escritas exigem o mesmo `Origin` e `X-Requested-With` |
+| Allowlist | `server/routes.ts`, `functions/api/[[path]].ts` | Apenas os paths listados, cada um com seus próprios métodos; sem path traversal; um body de requisição de no máximo 1 MiB |
+| Segredos | Environment do Pages | A `API_KEY` existe apenas nas Functions |
+| Headers | `public/_headers` | CSP `'self'` em toda diretiva (sem `unsafe-inline`, sem `data:`; verificada pelo `tests/repo/csp.spec.ts`), HSTS, sem framing, `nosniff`, sem referrer, sem indexação |
+| Guardrails | `tests/repo/` | `.dev.vars` ignorado, os exemplos guardam placeholders, nenhum padrão de segredo em arquivos versionados, nenhum segredo em uma variável `VITE_` |
+| Logout por inatividade | `src/auth/` | Logout após 30 minutos sem interação, em todas as abas |
+| Respostas | `passThrough`, `jsonResponse` | `Cache-Control: no-store`; apenas `Content-Type` e `Retry-After` são repassados; nunca `Set-Cookie` |
+| Navegador | `src/` | Nenhum token ou chave no JavaScript, no storage ou nas URLs; apenas o escape do React; o path de retorno e os parâmetros do callback são validados antes do uso |
 
-The API still checks everything itself: the key, the token and the input. The checks of the app are a second line, never the only one ([SECURITY.md](SECURITY.md)).
+A API continua verificando tudo por conta própria: a chave, o token e a entrada. As verificações do app são uma segunda linha, nunca a única ([SECURITY.md](SECURITY.md)).
 
-## 10. Build, type check and tests
+## 10. Build, checagem de tipos e testes
 
-- `npm run build` runs `tsc -b` and then `vite build`. It writes `dist/`: `index.html`, hashed assets and the files of `public/`.
-- TypeScript projects, referenced by `tsconfig.json`: `tsconfig.app.json` (`src/`, for the browser), `tsconfig.functions.json` (`functions/`, `server/`, `tests/bff`, `tests/contract`, with the Workers types) `tsconfig.node.json` (the config files and `tests/repo`) and `tsconfig.e2e.json` (`e2e/` and `playwright.config.ts`, with the DOM types for the code that runs in the page).
-- Vitest runs `tests/**/*.spec.ts`, `src/**/*.spec.ts` and `src/**/*.spec.tsx`. The logic and the Functions run in Node. A **component test** (`*.spec.tsx`) renders the component with Testing Library in jsdom: it starts with the comment `// @vitest-environment jsdom`, so the other tests keep running in Node. `tests/setup-dom.ts` cleans the document after each test, saves English as the language and gives jsdom the `showModal` and `close` of the native `<dialog>` that `Modal` uses. The tests look for what the user sees (labels, roles, messages), not for the structure.
-- **End-to-end tests** (`e2e/`, `npm run test:e2e`) drive a real browser (Playwright, with the Chrome of the machine) against the build served by the Functions with the real headers and the fake API behind them, which is where the CSP, the cookies, the refresh between tabs and the layout are decided. They are not part of `npm run test:run`: they need a browser and two free ports, and the CI runs them as their own job before the deploy.
-- Locally, `wrangler pages dev` runs the Functions on port 8788, and Vite on 5173 proxies `/api` to it. On Cloudflare Pages, the same `dist/` and `functions/` are deployed together, by the GitHub Actions workflow after lint, type check, tests and build pass.
+- O `npm run build` executa `tsc -b` e depois `vite build`. Ele escreve `dist/`: `index.html`, assets com hash e os arquivos de `public/`.
+- Projetos TypeScript, referenciados pelo `tsconfig.json`: `tsconfig.app.json` (`src/`, para o navegador), `tsconfig.functions.json` (`functions/`, `server/`, `tests/bff`, `tests/contract`, com os tipos de Workers), `tsconfig.node.json` (os arquivos de configuração e `tests/repo`) e `tsconfig.e2e.json` (`e2e/` e `playwright.config.ts`, com os tipos do DOM para o código que roda na página).
+- O Vitest roda `tests/**/*.spec.ts`, `src/**/*.spec.ts` e `src/**/*.spec.tsx`. A lógica e as Functions rodam no Node. Um **teste de componente** (`*.spec.tsx`) renderiza o componente com o Testing Library em jsdom: ele começa com o comentário `// @vitest-environment jsdom`, para que os outros testes continuem rodando no Node. O `tests/setup-dom.ts` limpa o documento depois de cada teste, salva o inglês como idioma e dá ao jsdom o `showModal` e o `close` do `<dialog>` nativo que o `Modal` usa. Os testes procuram o que o usuário vê (rótulos, roles, mensagens), não a estrutura.
+- Os **testes ponta a ponta** (`e2e/`, `npm run test:e2e`) dirigem um navegador real (Playwright, com o Chrome da máquina) contra o build servido pelas Functions com os headers reais e a API falsa atrás delas, que é onde a CSP, os cookies, o refresh entre abas e o layout são decididos. Eles não fazem parte do `npm run test:run`: precisam de um navegador e de duas portas livres, e o CI os roda como um job próprio antes do deploy.
+- Localmente, o `wrangler pages dev` roda as Functions na porta 8788, e o Vite na 5173 faz proxy de `/api` para ela. No Cloudflare Pages, o mesmo `dist/` e `functions/` são implantados juntos, pelo workflow do GitHub Actions depois que lint, checagem de tipos, testes e build passam.
 
-## 11. Environment variables
+## 11. Variáveis de ambiente
 
-| Name | Where | Kind | Meaning |
+| Nome | Onde | Tipo | Significado |
 |---|---|---|---|
-| `API_URL` | Functions | variable | Base URL of the API, with its version path |
-| `API_KEY` | Functions | **secret** | `x-api-key` of the API |
-| `AUTH_PUBLIC_URL` | Functions | variable | Base URL of the sign-in service, without the version path; where the browser starts the login | <!-- @template:login-google:line -->
-| `AUTH_CLIENT_ID` | Functions | variable | Public client id of this app at the sign-in service | <!-- @template:login-google:line -->
+| `API_URL` | Functions | variável | URL base da API, com o seu path de versão |
+| `API_KEY` | Functions | **secret** | O `x-api-key` da API |
 
-Locally they come from `.dev.vars`; in Cloudflare, from the project's variables and encrypted secrets. No `VITE_` variable holds a secret.
+Localmente elas vêm do `.dev.vars`; na Cloudflare, das variáveis e dos secrets criptografados do projeto. Nenhuma variável `VITE_` guarda um segredo.

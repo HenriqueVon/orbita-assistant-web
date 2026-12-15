@@ -1,5 +1,5 @@
 {
-  "name": "my-web-app",
+  "name": "orbita-assistant-web",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "init": "node scripts/init.mjs",
+    "prepare": "node scripts/setup-hooks.mjs",
     "dev": "concurrently --kill-others-on-fail --names api,bff,web --prefix-colors gray,blue,green \"npm:dev:api\" \"npm:dev:functions\" \"npm:dev:web\"",
     "dev:web": "vite",
     "dev:functions": "wrangler pages dev public --port 8788",

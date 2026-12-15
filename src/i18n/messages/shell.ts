@@ -7,9 +7,8 @@ export const shell = defineMessages({
     'nav.more'                  : 'More',
     'nav.moreSections'          : 'More sections',
     'nav.overview'              : 'Overview',
-    'nav.examples'              : 'Examples',
     'shell.skipToContent'       : 'Skip to content',
-    'shell.tagline'             : 'Your tagline',
+    'shell.tagline'             : 'AI Gateway',
     'user.menu'                 : 'User menu',
     'user.signOut'              : 'Sign out',
     'user.signOutAll'           : 'Sign out of all devices',
@@ -30,30 +29,23 @@ export const shell = defineMessages({
     'login.notice.expired'      : 'Your session has expired. Sign in again.',
     'login.notice.idle'         : 'Your session was ended because of inactivity. Sign in again.',
     'login.notice.login_failed' : 'Could not sign in. Try again.',
-    // @template:login-password:start
     'login.prompt.password'     : 'Sign in with your email and password to continue.',
     'login.email'               : 'Email',
     'login.password'            : 'Password',
     'login.submit'              : 'Sign in',
     'login.submitting'          : 'Signing in…',
     'login.required'            : 'Enter your email and your password.',
-    // @template:login-password:end
-    // @template:login-google:start
-    'login.prompt.google'       : 'Sign in with your Google account to continue.',
-    'login.google'              : 'Sign in with Google',
-    // @template:login-google:end
     'home.title'                : 'Overview',
     'home.greeting'             : 'Welcome, {name}.',
-    'home.description'          : 'This is the home page of the template. Replace it with your own.',
+    'home.description'          : 'Pick a product to start. Every request goes through the Gateway, which picks the model and controls the budget.',
   },
   'pt-BR': {
     'nav.main'                  : 'Principal',
     'nav.more'                  : 'Mais',
     'nav.moreSections'          : 'Mais seções',
     'nav.overview'              : 'Visão geral',
-    'nav.examples'              : 'Exemplos',
     'shell.skipToContent'       : 'Pular para o conteúdo',
-    'shell.tagline'             : 'Sua frase de efeito',
+    'shell.tagline'             : 'Gateway de IA',
     'user.menu'                 : 'Menu do usuário',
     'user.signOut'              : 'Sair',
     'user.signOutAll'           : 'Sair de todos os dispositivos',
@@ -74,20 +66,14 @@ export const shell = defineMessages({
     'login.notice.expired'      : 'Sua sessão expirou. Entre de novo.',
     'login.notice.idle'         : 'Sua sessão foi encerrada por inatividade. Entre de novo.',
     'login.notice.login_failed' : 'Não foi possível entrar. Tente de novo.',
-    // @template:login-password:start
     'login.prompt.password'     : 'Entre com o seu email e a sua senha para continuar.',
     'login.email'               : 'Email',
     'login.password'            : 'Senha',
     'login.submit'              : 'Entrar',
     'login.submitting'          : 'Entrando…',
     'login.required'            : 'Informe o seu email e a sua senha.',
-    // @template:login-password:end
-    // @template:login-google:start
-    'login.prompt.google'       : 'Entre com a sua conta Google para continuar.',
-    'login.google'              : 'Entrar com Google',
-    // @template:login-google:end
     'home.title'                : 'Visão geral',
     'home.greeting'             : 'Bem-vindo, {name}.',
-    'home.description'          : 'Esta é a página inicial do template. Troque-a pela sua.',
+    'home.description'          : 'Escolha um produto para começar. Todo pedido passa pelo Gateway, que escolhe o modelo e controla o orçamento.',
   },
 });

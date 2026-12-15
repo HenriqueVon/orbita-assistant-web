@@ -124,7 +124,7 @@ describe('POST /api/auth/login', () => {
       });
       const request = new Request('https://app.test/api/auth/login', {
         method  : 'POST',
-        headers : { Origin: 'https://app.test', 'X-Requested-With': 'my-web-app', 'Content-Type': 'application/json' },
+        headers : { Origin: 'https://app.test', 'X-Requested-With': 'orbita-assistant-web', 'Content-Type': 'application/json' },
         body    : stream,
         // @ts-expect-error `duplex` is required by the runtime to send a stream, and is missing from the DOM types.
         duplex  : 'half',

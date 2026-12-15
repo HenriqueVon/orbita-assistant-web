@@ -5,7 +5,7 @@ export type LogoutReason = 'logout' | 'idle';
 
 type SessionMessage = { type: 'logout'; reason: LogoutReason };
 
-const CHANNEL_NAME = 'my-web-app-session';
+const CHANNEL_NAME = 'orbita-assistant-web-session';
 
 export type SessionChannel = {
   postLogout : (reason: LogoutReason) => void;

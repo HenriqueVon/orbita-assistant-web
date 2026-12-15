@@ -1,47 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  // @template:login-google:start
-  exchangeCode,
-  // @template:login-google:end
-  // @template:login-password:start
   login as loginRequest,
-  // @template:login-password:end
   logout as logoutRequest,
   logoutAll as logoutAllRequest,
   setSessionExpiredHandler,
 } from '@/api/client';
 import {
   readLastActivity,
-  // @template:login-google:start
-  saveReturnPath,
-  // @template:login-google:end
 } from '@/lib/storage';
 import { AuthContext, type AuthState, type SessionNotice } from './auth-context';
-// @template:login-google:start
-import { CALLBACK_PATH } from './callback';
-// @template:login-google:end
 import { idleStatus } from './idle';
 import { IdleWatcher } from './IdleWatcher';
 import { probeSession, type SessionProbe } from './probe';
-// @template:login-google:start
-import { safeReturnPath } from './return-path';
-// @template:login-google:end
 import { openSessionChannel, type SessionChannel } from './session-channel';
 
-// @template:login-google:start
-const START_LOGIN_URL = '/api/auth/google/start';
-// @template:login-google:end
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   // Whether the session is checked when the app opens. Decided once, on the first render.
   const [checkOnStart] = useState(() => {
-    // @template:login-google:start
-    // On the callback page the session does not exist yet: the page finishes the login itself and navigates away, and
-    // the effect of a child runs before this one, so asking the URL again later would already see the new page.
-    if (window.location.pathname === CALLBACK_PATH) return false;
-    // @template:login-google:end
     return true;
   });
   const [state, setState] = useState<AuthState>(checkOnStart ? { status: 'loading' } : { status: 'anonymous', notice: null });
@@ -124,38 +102,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [endSession, applyProbe, checkOnStart]);
 
-  // @template:login-password:start
   const login = useCallback(async (email: string, password: string) => {
     await loginRequest(email, password);
 
     queryClient.clear();
     await loadSession(false);
   }, [loadSession, queryClient]);
-  // @template:login-password:end
 
-  // @template:login-google:start
-  const startLogin = useCallback((returnTo: string) => {
-    saveReturnPath(safeReturnPath(returnTo));
-    window.location.assign(START_LOGIN_URL);
-  }, []);
-
-  const failLogin = useCallback(() => {
-    setState((previous) => (previous.status === 'authenticated' ? previous : { status: 'anonymous', notice: 'login_failed' }));
-  }, []);
-
-  const completeLogin = useCallback(async (code: string, loginState: string) => {
-    try {
-      await exchangeCode(code, loginState);
-    } catch {
-      failLogin();
-      return false;
-    }
-
-    queryClient.clear();
-    await loadSession(false);
-    return true;
-  }, [failLogin, loadSession, queryClient]);
-  // @template:login-google:end
 
   const retry = useCallback(() => {
     setState({ status: 'loading' });
@@ -173,28 +126,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       state,
-      // @template:login-password:start
       login,
-      // @template:login-password:end
-      // @template:login-google:start
-      startLogin,
-      completeLogin,
-      failLogin,
-      // @template:login-google:end
       retry,
       logout,
       logoutAll,
     }),
     [
       state,
-      // @template:login-password:start
       login,
-      // @template:login-password:end
-      // @template:login-google:start
-      startLogin,
-      completeLogin,
-      failLogin,
-      // @template:login-google:end
       retry,
       logout,
       logoutAll,

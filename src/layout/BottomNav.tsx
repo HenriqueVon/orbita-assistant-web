@@ -3,15 +3,17 @@ import { Link, NavLink, useLocation } from 'react-router';
 import { Ellipsis } from 'lucide-react';
 import { Modal } from '@/components/Modal';
 import { useT } from '@/i18n/i18n-context';
-import { NAV_ITEMS, sectionOf } from './nav-items';
-
-const FIXED_ITEMS = NAV_ITEMS.filter((item) => item.mobile);
-const MORE_ITEMS = NAV_ITEMS.filter((item) => !item.mobile);
+import { useUser } from '@/auth/auth-context';
+import { navItemsFor, sectionOf } from './nav-items';
 
 // The menu of the phone: the sections marked `mobile` in a bar at the bottom, and "More" for the rest (only when there is
 // a rest), so no section is out of reach on a small screen.
 export function BottomNav() {
   const t = useT();
+  const user = useUser();
+  const items = navItemsFor(user.role);
+  const FIXED_ITEMS = items.filter((item) => item.mobile);
+  const MORE_ITEMS = items.filter((item) => !item.mobile);
   const [moreOpen, setMoreOpen] = useState(false);
   const { pathname } = useLocation();
   const section = sectionOf(pathname);

@@ -10,11 +10,41 @@ import { createServer } from 'node:http';
 const BASE_PATH = '/v1/api';
 const MAX_BODY_BYTES = 64 * 1024;
 
-export const DEMO_USER = { id: 'user-demo', name: 'Demo User', email: 'demo@example.com', password: 'demo-password' };
+const TENANT = { id: 'tenant-demo', name: 'Demo Tenant' };
+const TEAM_SUPPORT = { id: 'team-support', name: 'Support' };
+const TEAM_ENGINEERING = { id: 'team-engineering', name: 'Engineering' };
 
-// @template:login-google:start
-const AUTH_CODE_TTL_MS = 5 * 60_000;
-// @template:login-google:end
+// The administrator of the demo tenant: reads the audit trail and belongs to both teams.
+export const DEMO_USER = {
+  id: 'user-demo', name: 'Demo User', email: 'demo@example.com', password: 'demo-password',
+  role: 'TENANT_ADMIN', tenant: TENANT, teams: [TEAM_ENGINEERING, TEAM_SUPPORT],
+};
+
+// A member: makes requests for its team and cannot read the audit trail.
+export const DEMO_MEMBER = {
+  id: 'user-member', name: 'Demo Member', email: 'member@example.com', password: 'demo-password',
+  role: 'MEMBER', tenant: TENANT, teams: [TEAM_SUPPORT],
+};
+
+const USERS = [DEMO_USER, DEMO_MEMBER];
+
+// The simulated models and the routing of the Gateway (orbita-gateway-api): the same numbers, so the screens show the
+// same decisions here and there. Costs are whole cents.
+const MODELS = {
+  'orbita-lite' : { baseCents: 2, perThousandCents: 1 },
+  'orbita-pro'  : { baseCents: 10, perThousandCents: 5 },
+};
+const TASK_BASE_COMPLEXITY = { 'classify': 1, 'summarize': 1, 'draft': 2, 'review-code': 2 };
+// The same Portuguese words the Gateway uses in its simulated answer.
+const TASK_LABELS = { 'classify': 'classificação', 'summarize': 'resumo', 'draft': 'redação', 'review-code': 'revisão de código' };
+const COMPLEXITY_THRESHOLD = 3;
+const MAX_INPUT_LENGTH = 20000;
+const WARNING_PERCENT = 80;
+const AUDIT_STATUSES = ['PENDING', 'SUCCESS', 'BUDGET_EXCEEDED', 'BUDGET_NOT_CONFIGURED', 'MODEL_TIMEOUT', 'MODEL_ERROR', 'TEAM_ACCESS_DENIED'];
+
+// The monthly limits of the demo, in cents. Engineering has a small one, so the warning and the block show quickly.
+const MONTHLY_LIMITS = { [TEAM_SUPPORT.id]: 500, [TEAM_ENGINEERING.id]: 60 };
+
 
 function sha256(text) {
   return createHash('sha256').update(text).digest();
@@ -70,31 +100,6 @@ function invalid(response, where, issues) {
   });
 }
 
-// @template:example:start
-function checkExample(body, { partial }) {
-  const issues = [];
-  const allowed = new Set(['name', 'description']);
-
-  for (const key of Object.keys(body)) {
-    if (!allowed.has(key)) issues.push({ path: key, message: 'Unrecognized key', code: 'unrecognized_keys' });
-  }
-
-  if (body.name !== undefined || !partial) {
-    if (typeof body.name !== 'string') issues.push({ path: 'name', message: 'Required', code: 'invalid_type' });
-    else if (body.name.length < 3) issues.push({ path: 'name', message: 'Name must have at least 3 characters', code: 'too_small' });
-    else if (body.name.length > 100) issues.push({ path: 'name', message: 'Name must have at most 100 characters', code: 'too_big' });
-  }
-
-  if (body.description !== undefined && body.description !== null) {
-    if (typeof body.description !== 'string') issues.push({ path: 'description', message: 'Expected string', code: 'invalid_type' });
-    else if (body.description.length > 255) issues.push({ path: 'description', message: 'Description must have at most 255 characters', code: 'too_big' });
-  }
-
-  if (partial && Object.keys(body).length === 0) issues.push({ path: '', message: 'At least one field must be provided', code: 'custom' });
-
-  return issues;
-}
-// @template:example:end
 
 // options: apiKey (required), accessTtlSeconds (default 900), refreshDelayMs (default 0: how long the answer of a refresh takes,
 // after the token was already replaced, to make two refreshes at once overlap in a test), allowedRedirectHosts (default:
@@ -102,34 +107,12 @@ function checkExample(body, { partial }) {
 export function createMockApi(options) {
   const accessTtlSeconds = options.accessTtlSeconds ?? 900;
   const refreshDelayMs = options.refreshDelayMs ?? 0;
-  // @template:login-google:start
-  const allowedRedirectHosts = options.allowedRedirectHosts ?? ['localhost', '127.0.0.1'];
-  // @template:login-google:end
 
   const accessTokens = new Map(); // access token -> { userId, sessionId, expiresAt }
   const sessions = new Map(); // session id -> { userId, refreshSecret }
-  // @template:login-password:start
   const failedLogins = new Map(); // email -> { count, firstAt }
-  // @template:login-password:end
-  // @template:login-google:start
-  const authCodes = new Map(); // code -> { challenge, redirectUri, expiresAt }
-  // @template:login-google:end
-  // @template:example:start
-  const examples = new Map();
-  let counter = 0;
-
-  function addExample(name, description) {
-    counter += 1;
-    const now = new Date().toISOString();
-    const example = { id: `example-${counter}`, name, description, createdAt: now, updatedAt: now };
-    examples.set(example.id, example);
-    return example;
-  }
-
-  addExample('First example', 'A record used to show the pattern of a module');
-  addExample('Second example', null);
-  addExample('Third example', 'Delete it, edit it or create more');
-  // @template:example:end
+  const budgetUsed = new Map(); // team id -> cents used this month
+  const auditEntries = []; // oldest first
 
   function issueTokens(userId, sessionId) {
     const session = sessions.get(sessionId);
@@ -182,7 +165,6 @@ export function createMockApi(options) {
     return access;
   }
 
-  // @template:login-password:start
   async function login(request, response) {
     const body = await readJson(request);
     const email = typeof body.value?.email === 'string' ? body.value.email.toLowerCase() : '';
@@ -196,67 +178,17 @@ export function createMockApi(options) {
       return error(response, 429, 'RATE_LIMITED', 'Too many attempts', { 'Retry-After': '30' });
     }
 
-    if (email !== DEMO_USER.email || !safeEqual(password, DEMO_USER.password)) {
+    const account = USERS.find((candidate) => candidate.email === email);
+    if (!account || !safeEqual(password, account.password)) {
       const current = failures && Date.now() - failures.firstAt < 60_000 ? failures : { count: 0, firstAt: Date.now() };
       failedLogins.set(email, { count: current.count + 1, firstAt: current.firstAt });
       return error(response, 401, 'AUTH_INVALID_CREDENTIALS', 'Invalid email or password');
     }
 
     failedLogins.delete(email);
-    json(response, 200, startSession(DEMO_USER.id));
-  }
-  // @template:login-password:end
-
-  // @template:login-google:start
-  // The page of the sign-in service. The real one sends the browser to Google; this one signs in the demo user at once
-  // and goes back to the app with a code, like the real one does after Google.
-  function startGoogle(url, response) {
-    const params = url.searchParams;
-    const redirectUri = params.get('redirect_uri') ?? '';
-    const state = params.get('state') ?? '';
-    const challenge = params.get('code_challenge') ?? '';
-
-    let redirect;
-    try {
-      redirect = new URL(redirectUri);
-    } catch {
-      return error(response, 400, 'BAD_REQUEST', 'Invalid redirect_uri');
-    }
-
-    // Redirect URLs are exact: a real service compares them with the ones registered for the client.
-    if (!allowedRedirectHosts.includes(redirect.hostname) || redirect.pathname !== '/auth/callback' || redirect.search !== '') {
-      return error(response, 400, 'BAD_REQUEST', 'redirect_uri is not registered');
-    }
-
-    if (!params.get('client_id') || state === '' || challenge === '' || params.get('code_challenge_method') !== 'S256') {
-      return error(response, 400, 'BAD_REQUEST', 'Missing client_id, state or PKCE challenge');
-    }
-
-    const code = `code_${randomToken()}`;
-    authCodes.set(code, { challenge, redirectUri, expiresAt: Date.now() + AUTH_CODE_TTL_MS });
-
-    redirect.searchParams.set('code', code);
-    redirect.searchParams.set('state', state);
-    empty(response, 302, { Location: redirect.toString() });
+    json(response, 200, startSession(account.id));
   }
 
-  async function exchangeCode(request, response) {
-    const body = await readJson(request);
-    const { code, codeVerifier, redirectUri } = body.value ?? {};
-    const entry = typeof code === 'string' ? authCodes.get(code) : undefined;
-
-    // A code works once, whatever the outcome.
-    if (typeof code === 'string') authCodes.delete(code);
-
-    const challenge = typeof codeVerifier === 'string' ? createHash('sha256').update(codeVerifier).digest('base64url') : '';
-
-    if (!body.ok || !entry || entry.expiresAt <= Date.now() || entry.redirectUri !== redirectUri || !safeEqual(challenge, entry.challenge)) {
-      return error(response, 401, 'AUTH_CODE_INVALID', 'Invalid code');
-    }
-
-    json(response, 200, startSession(DEMO_USER.id));
-  }
-  // @template:login-google:end
 
   async function refresh(request, response) {
     const body = await readJson(request);
@@ -305,54 +237,165 @@ export function createMockApi(options) {
   }
 
   function me(request, response) {
-    if (!authenticate(request, response)) return;
+    const access = authenticate(request, response);
+    if (!access) return;
 
-    const { id, name, email } = DEMO_USER;
-    json(response, 200, { id, name, email });
+    const { id, name, email, role, tenant, teams } = USERS.find((candidate) => candidate.id === access.userId) ?? DEMO_USER;
+    json(response, 200, { id, name, email, role, tenant, teams });
   }
 
-  // @template:example:start
-  function listExamples(url, response) {
-    const params = url.searchParams;
-    const limit = Number(params.get('limit') ?? 100);
-    const offset = Number(params.get('offset') ?? 0);
-    const orderBy = params.get('orderBy') ?? 'createdAt';
-    const direction = params.get('orderDirection') === 'desc' ? -1 : 1;
-
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return invalid(response, 'query', [{ path: 'limit', message: 'Must be between 1 and 100', code: 'too_big' }]);
-    if (!Number.isInteger(offset) || offset < 0) return invalid(response, 'query', [{ path: 'offset', message: 'Must be 0 or more', code: 'too_small' }]);
-    if (!['id', 'name', 'createdAt'].includes(orderBy)) return invalid(response, 'query', [{ path: 'orderBy', message: 'Invalid option', code: 'invalid_value' }]);
-
-    const all = [...examples.values()].sort((a, b) => direction * (String(a[orderBy]).localeCompare(String(b[orderBy])) || a.id.localeCompare(b.id, 'en', { numeric: true })));
-
-    json(response, 200, { items: all.slice(offset, offset + limit), total: all.length });
+  function userOf(access) {
+    return USERS.find((candidate) => candidate.id === access.userId) ?? DEMO_USER;
   }
 
-  function hasName(name, exceptId) {
-    return [...examples.values()].some((example) => example.id !== exceptId && example.name.toLowerCase() === name.toLowerCase());
+  function budgetOf(teamId) {
+    const limitCents = MONTHLY_LIMITS[teamId] ?? null;
+    const usedCents = budgetUsed.get(teamId) ?? 0;
+
+    return {
+      limitCents,
+      usedCents,
+      remainingCents : limitCents === null ? null : limitCents - usedCents,
+      warning        : limitCents !== null && usedCents * 100 >= limitCents * WARNING_PERCENT,
+    };
   }
 
-  async function writeExample(request, response, id) {
+  function audit(user, team, status, taskType, details = {}) {
+    auditEntries.push({
+      id          : `audit-${auditEntries.length + 1}`,
+      teamId      : team ? team.id : null,
+      teamName    : team ? team.name : null,
+      userId      : user.id,
+      userName    : user.name,
+      status,
+      taskType,
+      model       : details.model ?? null,
+      complexity  : details.complexity ?? null,
+      inputLength : details.inputLength ?? 0,
+      costCents   : details.costCents ?? 0,
+      createdAt   : new Date().toISOString(),
+      completedAt : new Date().toISOString(),
+    });
+  }
+
+  // Like the Gateway (its ADR 0010): e-mails, then CPFs of 11 digits with or without `.` and `-`, are replaced before
+  // the model. The route and the cost stay on the input as it was sent; the simulated answer counts the masked text.
+  function mask(text) {
+    const masked = { cpf: 0, email: 0 };
+    const withoutEmails = text.replace(/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,24}(?![A-Za-z0-9-])/g, () => {
+      masked.email += 1;
+      return '[EMAIL]';
+    });
+    const withoutCpfs = withoutEmails.replace(/(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g, () => {
+      masked.cpf += 1;
+      return '[CPF]';
+    });
+    return { text: withoutCpfs, masked };
+  }
+
+  // Like the Gateway: the model is chosen from the type of the task and the size of the input.
+  function route(taskType, inputLength) {
+    const complexity = TASK_BASE_COMPLEXITY[taskType] + Math.min(Math.floor(inputLength / 1000), 3);
+    const model = complexity >= COMPLEXITY_THRESHOLD ? 'orbita-pro' : 'orbita-lite';
+    const reason = complexity >= COMPLEXITY_THRESHOLD
+      ? `complexidade ${complexity} >= ${COMPLEXITY_THRESHOLD}: modelo avançado`
+      : `complexidade ${complexity} < ${COMPLEXITY_THRESHOLD}: modelo econômico`;
+    const thousands = Math.max(1, Math.ceil(inputLength / 1000));
+    const costCents = MODELS[model].baseCents + thousands * MODELS[model].perThousandCents;
+
+    return { complexity, model, reason, costCents };
+  }
+
+  async function createAiRequest(request, response) {
+    const access = authenticate(request, response);
+    if (!access) return;
+
+    const user = userOf(access);
     const body = await readJson(request);
-    const partial = id !== undefined;
-    const issues = body.ok ? checkExample(body.value, { partial }) : [{ path: '', message: 'Body must be a JSON object', code: 'invalid_type' }];
+    const value = body.value ?? {};
+    const issues = [];
+    if (typeof value.teamId !== 'string' || value.teamId === '') issues.push({ path: 'teamId', message: 'Team is required', code: 'too_small' });
+    if (!Object.hasOwn(TASK_BASE_COMPLEXITY, value.taskType)) issues.push({ path: 'taskType', message: 'Invalid task type', code: 'invalid_value' });
+    if (typeof value.input !== 'string' || value.input === '') issues.push({ path: 'input', message: 'Input is required', code: 'too_small' });
+    else if (value.input.length > MAX_INPUT_LENGTH) issues.push({ path: 'input', message: `Input must have at most ${MAX_INPUT_LENGTH} characters`, code: 'too_big' });
+    if (!body.ok) return invalid(response, 'body', [{ path: '', message: 'Body must be a JSON object', code: 'invalid_type' }]);
     if (issues.length > 0) return invalid(response, 'body', issues);
 
-    const { name, description } = body.value;
-    if (name !== undefined && hasName(name, id)) return error(response, 409, 'CONFLICT', 'Example name already exists!');
-
-    if (id === undefined) {
-      return json(response, 201, addExample(name, description ?? null));
+    // A team of another user answers like one that does not exist, and the attempt is on the trail.
+    const team = user.teams.find((candidate) => candidate.id === value.teamId);
+    if (!team) {
+      audit(user, null, 'TEAM_ACCESS_DENIED', value.taskType, { inputLength: value.input.length });
+      return error(response, 404, 'NOT_FOUND', 'Team not found');
     }
 
-    const example = examples.get(id);
-    if (name !== undefined) example.name = name;
-    if (description !== undefined) example.description = description;
-    example.updatedAt = new Date().toISOString();
+    const decision = route(value.taskType, value.input.length);
+    const details = { model: decision.model, complexity: decision.complexity, inputLength: value.input.length };
+    const limit = MONTHLY_LIMITS[team.id];
 
-    json(response, 200, example);
+    if (limit === undefined) {
+      audit(user, team, 'BUDGET_NOT_CONFIGURED', value.taskType, details);
+      return error(response, 403, 'BUDGET_NOT_CONFIGURED', 'The team has no budget');
+    }
+
+    const used = budgetUsed.get(team.id) ?? 0;
+    if (used + decision.costCents > limit) {
+      audit(user, team, 'BUDGET_EXCEEDED', value.taskType, details);
+      return error(response, 429, 'BUDGET_EXCEEDED', 'The monthly budget of the team is exhausted', { 'Retry-After': '86400' });
+    }
+
+    budgetUsed.set(team.id, used + decision.costCents);
+    const sent = mask(value.input);
+    audit(user, team, 'SUCCESS', value.taskType, { ...details, costCents: decision.costCents });
+
+    json(response, 200, {
+      teamId     : team.id,
+      taskType   : value.taskType,
+      model      : decision.model,
+      complexity : decision.complexity,
+      reason     : decision.reason,
+      costCents  : decision.costCents,
+      output     : `[${decision.model}] Resposta simulada para uma tarefa de ${TASK_LABELS[value.taskType]} com ${sent.text.length} caracteres.`,
+      masked     : sent.masked,
+      budget     : (({ limitCents, usedCents, remainingCents, warning }) => ({ limitCents, usedCents, remainingCents, warning }))(budgetOf(team.id)),
+    });
   }
-  // @template:example:end
+
+  function listBudgets(request, response) {
+    const access = authenticate(request, response);
+    if (!access) return;
+
+    const items = [...userOf(access).teams]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((team) => ({ teamId: team.id, teamName: team.name, ...budgetOf(team.id) }));
+
+    json(response, 200, { items });
+  }
+
+  function listAuditLogs(request, response, url) {
+    const access = authenticate(request, response);
+    if (!access) return;
+
+    if (userOf(access).role !== 'TENANT_ADMIN') return error(response, 403, 'INSUFFICIENT_ROLE', 'Only a tenant administrator can read the audit trail');
+
+    const limit = Number(url.searchParams.get('limit') ?? 50);
+    const teamId = url.searchParams.get('teamId');
+    const status = url.searchParams.get('status');
+    const cursor = url.searchParams.get('cursor');
+    const offset = cursor === null ? 0 : Number(Buffer.from(cursor, 'base64url').toString('utf8'));
+
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200 || !Number.isInteger(offset) || offset < 0 || (status !== null && !AUDIT_STATUSES.includes(status))) {
+      return invalid(response, 'query', [{ path: 'limit', message: 'Invalid query', code: 'invalid_value' }]);
+    }
+
+    const matching = auditEntries
+      .filter((entry) => (teamId === null || entry.teamId === teamId) && (status === null || entry.status === status))
+      .reverse();
+    const items = matching.slice(offset, offset + limit);
+    const next = offset + limit;
+
+    json(response, 200, { items, nextCursor: next < matching.length ? Buffer.from(String(next)).toString('base64url') : null });
+  }
+
 
   async function handle(request, response) {
     const url = new URL(request.url ?? '/', 'http://mock.local');
@@ -368,37 +411,15 @@ export function createMockApi(options) {
       return error(response, 401, 'UNAUTHORIZED', 'Missing or invalid x-api-key');
     }
 
-    // @template:login-password:start
     if (method === 'POST' && path === '/auth/login') return login(request, response);
-    // @template:login-password:end
-    // @template:login-google:start
-    if (method === 'GET' && path === '/auth/google') return startGoogle(url, response);
-    if (method === 'POST' && path === '/auth/exchange-code') return exchangeCode(request, response);
-    // @template:login-google:end
     if (method === 'POST' && path === '/auth/refresh') return refresh(request, response);
     if (method === 'POST' && path === '/auth/logout') return logout(request, response);
     if (method === 'POST' && path === '/auth/logout-all') return logoutAll(request, response);
     if (method === 'GET' && path === '/auth/me') return me(request, response);
+    if (method === 'POST' && path === '/ai/requests') return createAiRequest(request, response);
+    if (method === 'GET' && path === '/ai/budgets') return listBudgets(request, response);
+    if (method === 'GET' && path === '/audit-logs') return listAuditLogs(request, response, url);
 
-    // @template:example:start
-    const match = /^\/examples(?:\/([^/]+))?$/.exec(path);
-    if (match) {
-      if (!authenticate(request, response)) return;
-
-      const id = match[1];
-      if (id === undefined && method === 'GET') return listExamples(url, response);
-      if (id === undefined && method === 'POST') return writeExample(request, response);
-
-      const example = id === undefined ? undefined : examples.get(id);
-      if (id !== undefined && !example) return error(response, 404, 'NOT_FOUND', 'Resource not found');
-      if (method === 'GET') return json(response, 200, example);
-      if (method === 'PATCH') return writeExample(request, response, id);
-      if (method === 'DELETE') {
-        examples.delete(id);
-        return empty(response, 204);
-      }
-    }
-    // @template:example:end
 
     error(response, 404, 'NOT_FOUND', 'Not found');
   }

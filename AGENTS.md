@@ -1,116 +1,123 @@
-# My Web App — Agent Instructions
+# Órbita — Instruções para agentes
 
-The instructions for any AI coding agent that works in this repository (Claude Code, Codex, Cursor, Copilot and others): `CLAUDE.md` imports this file, so there is one source. How to operate here: a React app with a backend for the frontend (BFF) on Cloudflare Pages Functions. The rules live in `docs/`; this file does not repeat them.
+As instruções para qualquer agente de IA que programe neste repositório (Claude Code, Codex, Cursor, Copilot e outros): o `CLAUDE.md` importa este arquivo, então há uma única fonte. Como operar aqui: um app React com um backend for the frontend (BFF) nas Cloudflare Pages Functions. As regras ficam em `docs/`; este arquivo não as repete.
 
-## 1. Read Before Changing Code
+## 1. Leia antes de mudar o código
 
-- [docs/SECURITY.md](docs/SECURITY.md): **this repository may be public.** Read it before any change.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the app is built today.
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): how to work here, with commands, step-by-step guides and pitfalls.
-- [docs/CONVENTIONS.md](docs/CONVENTIONS.md): the rules new code must follow (MUST / SHOULD / AVOID).
-- [docs/API-CONTRACT.md](docs/API-CONTRACT.md): what the Functions expect from the API.
-- [docs/adr/](docs/adr/README.md): the decisions behind the foundations. Read them before changing the session, the cookies, the CSP or the deployment.
+- [docs/SECURITY.md](docs/SECURITY.md): **este repositório pode ser público.** Leia-o antes de qualquer mudança.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): como o app é construído hoje.
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): como trabalhar aqui, com comandos, guias passo a passo e armadilhas.
+- [docs/CONVENTIONS.md](docs/CONVENTIONS.md): as regras que o código novo deve seguir (MUST / SHOULD / AVOID).
+- [docs/API-CONTRACT.md](docs/API-CONTRACT.md): o que as Functions esperam da API.
+- [docs/adr/](docs/adr/README.md): as decisões por trás das fundações. Leia-as antes de mudar a sessão, os cookies, a CSP ou o deploy.
 
-Read the sections relevant to the task before editing.
+Leia as seções relevantes para a tarefa antes de editar.
 
-## 2. Source of Truth
+## 2. Fonte da verdade
 
-- **Committed code is the source of truth.** Infer architecture, patterns and conventions from `HEAD`.
-- Uncommitted local changes are not official architecture. Do not copy them, document them or treat them as patterns. Consider them only when the user explicitly asks.
-- If the local branch is behind or diverged from its remote, report it before making changes. Do not pull, merge, rebase or switch to the remote state unless the user explicitly asks.
-- For the API contract, the code of the API wins over its docs and over this app. If they disagree (paths, shapes, status codes, error codes, query parameters), report it; do not work around it silently.
-- When the docs and the code disagree, the code wins. Report the mismatch.
+- **O código commitado é a fonte da verdade.** Infira arquitetura, padrões e convenções a partir do `HEAD`.
+- Mudanças locais não commitadas não são arquitetura oficial. Não as copie, não as documente e não as trate como padrão. Considere-as apenas quando o usuário pedir explicitamente.
+- Se a branch local estiver atrás do remoto ou divergir dele, avise antes de fazer mudanças. Não faça pull, merge, rebase nem mude para o estado do remoto, a menos que o usuário peça explicitamente.
+- Para o contrato da API, o código da API vence a documentação dela e este app. Se eles discordarem (paths, formatos, status codes, códigos de erro, parâmetros de query), reporte; não contorne em silêncio.
+- Quando a documentação e o código discordarem, o código vence. Reporte a divergência.
 
-## 3. Product Rule
+## 3. Regra de produto
 
-The app shows only real data from the API. A screen the API cannot feed yet says so ("coming soon"); never fill it with sample data. Do not compute what the API does not define. Needs that depend on a change in the API (filters, aggregations, an endpoint) are listed for the owner of the API; do not work around them with large reads in the browser. Do not assume product intent: if the answer is not in `docs/`, ask.
+O app mostra apenas dados reais da API. Uma tela que a API ainda não consegue alimentar diz isso ("em breve"); nunca a preencha com dados de exemplo. Não calcule o que a API não define. Necessidades que dependem de uma mudança na API (filtros, agregações, um endpoint) são listadas para o dono da API; não as contorne com leituras grandes no navegador. Não presuma a intenção do produto: se a resposta não estiver em `docs/`, pergunte.
 
-## 4. Security — public repository
+## 4. Segurança — repositório público
 
-Read [docs/SECURITY.md](docs/SECURITY.md); these are the rules to apply on every task:
+Leia o [docs/SECURITY.md](docs/SECURITY.md); estas são as regras a aplicar em toda tarefa:
 
-- **Never write a secret anywhere**: code, tests, fixtures, docs, comments, commit message text, pull request text. Use placeholders (`example.com`, `replace-with-…`). No real host, account id, project name, client id or email of the dev or prod environments.
-- **No real personal or business data**, not even in tests, docs or examples. Invent values.
-- Never read, print or commit `.dev.vars` or `.env*` contents. Check that a value is set without showing it.
-- No token, API key or `client_secret` ever reaches the browser's JavaScript, `localStorage`, a `VITE_` variable or a URL. Tokens live in the HttpOnly cookies set by the Functions.
-  - The one exception is the single-use login `code` on `/auth/callback`, removed at once. <!-- @template:login-google:line -->
-- Every call goes through `/api` and `apiRequest` (`src/api/client.ts`). Never call the API from the browser.
-  - The only browser visit to another service is the redirect that starts the Google login. <!-- @template:login-google:line -->
-- A new API route for the app must be added to `server/routes.ts` on purpose, with the methods the API defines for it and a test. Never widen it to "everything", and never allow a method the route does not need.
-- Keep the CSRF check, the cookie attributes and the CSP (`public/_headers`). Do not weaken any of them to make a task or a test pass; report it instead.
-- Do not log tokens, cookies, codes, keys, passwords, request bodies or personal values. Logs carry an event name and safe fields only.
-- Do not add a dependency, a GitHub Action or a workflow permission without a demonstrated need. Never use `pull_request_target`.
-- **Before reporting a change as done**, scan the diff and the new files for secrets and personal data (keys, tokens, JWTs, private keys, emails, real hosts) and say you did. The guardrail test (`tests/repo/guardrails.spec.ts`) must pass; do not edit it to make a change pass.
-- If a secret may have been exposed, say so at once and follow [docs/SECURITY.md](docs/SECURITY.md#if-a-secret-is-exposed): the owner revokes it first. Never rewrite history.
-- You cannot change GitHub or Cloudflare settings. When a rule needs one ([docs/SECURITY.md](docs/SECURITY.md#settings-the-owner-must-turn-on-in-github)), tell the user.
+- **Nunca escreva um segredo em lugar nenhum**: código, testes, fixtures, documentação, comentários, texto de mensagem de commit, texto de pull request. Use placeholders (`example.com`, `replace-with-…`). Nenhum host real, id de conta, nome de projeto, client id ou e-mail dos environments de dev ou prod.
+- **Nenhum dado pessoal ou de negócio real**, nem mesmo em testes, documentação ou exemplos. Invente valores.
+- Nunca leia, imprima nem faça commit do conteúdo de `.dev.vars` ou `.env*`. Confira que um valor está definido sem mostrá-lo.
+- Nenhum token, API key ou `client_secret` chega ao JavaScript do navegador, ao `localStorage`, a uma variável `VITE_` ou a uma URL. Os tokens vivem nos cookies HttpOnly definidos pelas Functions.
+- Toda chamada passa por `/api` e pelo `apiRequest` (`src/api/client.ts`). Nunca chame a API a partir do navegador.
+- Uma nova rota de API para o app deve ser adicionada a `server/routes.ts` de propósito, com os métodos que a API define para ela e um teste. Nunca a amplie para "tudo", e nunca permita um método de que a rota não precisa.
+- Mantenha a verificação de CSRF, os atributos dos cookies e a CSP (`public/_headers`). Não enfraqueça nenhum deles para fazer uma tarefa ou um teste passar; reporte.
+- Não registre em log tokens, cookies, códigos, chaves, senhas, bodies de requisição nem valores pessoais. Os logs levam apenas um nome de evento e campos seguros.
+- Não adicione uma dependência, uma GitHub Action nem uma permissão de workflow sem necessidade demonstrada. Nunca use `pull_request_target`.
+- **Antes de reportar uma mudança como concluída**, varra o diff e os arquivos novos em busca de segredos e dados pessoais (chaves, tokens, JWTs, chaves privadas, e-mails, hosts reais) e diga que o fez. O teste de guardrail (`tests/repo/guardrails.spec.ts`) deve passar; não o edite para fazer uma mudança passar.
+- Se um segredo puder ter sido exposto, diga isso na hora e siga o [docs/SECURITY.md](docs/SECURITY.md#se-um-segredo-for-exposto): a pessoa dona o revoga primeiro. Nunca reescreva o histórico.
+- Você não pode mudar configurações do GitHub nem da Cloudflare. Quando uma regra precisar de uma ([docs/SECURITY.md](docs/SECURITY.md#configurações-que-o-dono-deve-ativar-no-github)), avise o usuário.
 
-## 5. Conventions
+## 5. Convenções
 
-Follow [docs/CONVENTIONS.md](docs/CONVENTIONS.md). The ones to remember:
+Siga o [docs/CONVENTIONS.md](docs/CONVENTIONS.md). As que vale lembrar:
 
-- **Structure:** one folder per screen in `src/pages/`; components shared by screens in `src/components/`; one module per resource in `src/api/`. Nothing but routes in `functions/`.
-- **Data:** a TanStack Query hook per resource, with its query keys. Mutations invalidate exactly the queries they change. Components never call `fetch`.
-- **States:** every screen that loads data shows the loading, empty and error states, with a clear message in the language of the user.
-- **Errors:** messages come from `errorMessage` (`src/lib/errors.ts`), by API error code. A `503` is not a session problem.
-- **Validation:** check in the browser the same rules the API checks, so the messages are in the language of the user. The API checks them again.
-- **Destructive actions:** use a confirmation dialog that says what happens and to what.
-- **Language:** every text of the interface comes from the dictionary in `src/i18n/messages/` (`useT()`), written once for both languages. Never write a text of the interface in a component. Numbers and dates go through `useFormat()`. Code, comments and docs are in English.
-- **Style:** colors and sizes come from the tokens in `src/index.css`. No `style` attribute in markup, no inline script, no external host: the CSP forbids them.
-- **Simplicity:** write boring code for the next developer. No new dependency, abstraction or state library without a demonstrated need.
+- **Estrutura:** uma pasta por tela em `src/pages/`; componentes compartilhados entre telas em `src/components/`; um módulo por recurso em `src/api/`. Nada além de rotas em `functions/`.
+- **Dados:** um hook do TanStack Query por recurso, com suas query keys. As mutations invalidam exatamente as queries que mudam. Componentes nunca chamam `fetch`.
+- **Estados:** toda tela que carrega dados mostra os estados de carregamento, vazio e erro, com uma mensagem clara no idioma do usuário.
+- **Erros:** as mensagens vêm de `errorMessage` (`src/lib/errors.ts`), pelo código de erro da API. Um `503` não é um problema de sessão.
+- **Validação:** verifique no navegador as mesmas regras que a API verifica, para que as mensagens estejam no idioma do usuário. A API as verifica de novo.
+- **Ações destrutivas:** use um diálogo de confirmação que diga o que acontece e com o quê.
+- **Idioma:** todo texto da interface vem do dicionário em `src/i18n/messages/` (`useT()`), escrito uma vez para os dois idiomas. Nunca escreva um texto da interface em um componente. Números e datas passam pelo `useFormat()`. Código e comentários são em inglês; a documentação, as mensagens de commit e os PRs são em português.
+- **Estilo:** cores e tamanhos vêm dos tokens em `src/index.css`. Sem atributo `style` no markup, sem script inline, sem host externo: a CSP os proíbe.
+- **Simplicidade:** escreva código simples para a próxima pessoa desenvolvedora. Nenhuma dependência, abstração ou biblioteca de estado nova sem necessidade demonstrada.
 
-## 6. Verification
+## 6. Verificação
 
-Before reporting a change as done, run and report:
+Antes de reportar uma mudança como concluída, execute e reporte:
 
-1. `npm run lint`: no errors or warnings.
+1. `npm run lint`: sem erros nem warnings.
 2. `npm run check:ts`.
-3. `npm run test:run`. `npm run test` starts watch mode. A new screen with a form, a dialog or a flow of the user gets a component test (`*.spec.tsx`, with `// @vitest-environment jsdom` at the top).
+3. `npm run test:run`. O `npm run test` inicia o modo watch. Uma tela nova com formulário, diálogo ou fluxo do usuário recebe um teste de componente (`*.spec.tsx`, com `// @vitest-environment jsdom` no topo).
 4. `npm run build`.
-   - `npm run test:e2e` when the change touches the session, the Functions, the headers, the cookies or a flow across pages. It needs Chrome and the ports 4010 and 8788 free (stop `npm run dev`); if it cannot run, say so.
-5. For a visible change: open it in the browser and check it, on mobile and desktop widths.
-6. `git status` and `git diff`: only intended files; no debug code (`console.log`, temporary fields); the secret scan of section 4.
+   - `npm run test:e2e` quando a mudança tocar a sessão, as Functions, os headers, os cookies ou um fluxo entre páginas. Ele precisa do Chrome e das portas 4010 e 8788 livres (pare o `npm run dev`); se não puder rodar, diga isso.
+5. Para uma mudança visível: abra-a no navegador e confira, em larguras de celular e de desktop.
+6. `git status` e `git diff`: apenas os arquivos pretendidos; sem código de debug (`console.log`, campos temporários); a varredura de segredos da seção 4.
 
-Use only the scripts in `package.json`. "It compiles" is not done.
+Use apenas os scripts do `package.json`. "Compila" não é "pronto".
 
-## 7. Local Environment
+## 7. Ambiente local
 
-- Run it as [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) says: `npm run dev` starts the fake API, the Functions and Vite. Run long-lived servers in the background.
-- Before starting a server, check what already listens on ports 4010, 5173 and 8788: the user may have them running. Use those instead of starting copies.
-- On Windows, stopping the npm process can leave `wrangler` and `workerd.exe` running on port 8788. End the ones you started when you finish, and not the ones the user runs; the recipe is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#8-common-pitfalls).
-- `wrangler pages dev` reads `.dev.vars` only at startup, and it holds real values when the project points to a real API. Never print it, and never keep a copy of it in the project.
-- **Lock file.** Make `package-lock.json` on Linux; a lock file made on Windows can fail `npm ci` in the CI ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#8-common-pitfalls), pitfall 8). Pulling the Docker image it needs is a download: ask first.
-- Logging in and every create, update or delete write to the database of the API the app points to. Before any test that logs in or changes data against a real environment, ask first and say which environment it is, without credentials.
+- Rode como o [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) diz: o `npm run dev` inicia a API falsa, as Functions e o Vite. Rode servidores de longa duração em segundo plano.
+- Antes de iniciar um servidor, confira o que já escuta nas portas 4010, 5173 e 8788: o usuário pode tê-los rodando. Use esses em vez de iniciar cópias.
+- No Windows, parar o processo do npm pode deixar o `wrangler` e o `workerd.exe` rodando na porta 8788. Encerre os que você iniciou ao terminar, e não os que o usuário roda; a receita está no [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#8-armadilhas-comuns).
+- O `wrangler pages dev` lê o `.dev.vars` apenas na inicialização, e ele guarda valores reais quando o projeto aponta para uma API real. Nunca o imprima, e nunca mantenha uma cópia dele no projeto.
+- **Lock file.** Gere o `package-lock.json` no Linux; um lock file gerado no Windows pode fazer o `npm ci` falhar no CI ([docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#8-armadilhas-comuns), armadilha 8). Baixar a imagem do Docker de que ele precisa é um download: pergunte antes.
+- Fazer login e todo create, update ou delete escrevem no banco da API para a qual o app aponta. Antes de qualquer teste que faça login ou mude dados em um environment real, pergunte antes e diga qual é o environment, sem credenciais.
 
-## 8. Documentation
+## 8. Documentação
 
-Update only when the change alters it:
+Atualize apenas quando a mudança a alterar:
 
-- how the app is built (request path, session, routes, data layer, folders) → `docs/ARCHITECTURE.md`;
-- how to run or deploy it → `docs/DEVELOPMENT.md`;
-- what the API must provide → `docs/API-CONTRACT.md`, the fake API and the contract test;
-- a rule for new code → `docs/CONVENTIONS.md` (or this file);
-- a security rule → `docs/SECURITY.md`;
-- a decision made → a new record in `docs/adr/`. A decision still open is a decision, not a task: present the options to the user.
+- como o app é construído (caminho da requisição, sessão, rotas, camada de dados, pastas) → `docs/ARCHITECTURE.md`;
+- como rodá-lo ou implantá-lo → `docs/DEVELOPMENT.md`;
+- o que a API deve fornecer → `docs/API-CONTRACT.md`, a API falsa e o teste de contrato;
+- uma regra para código novo → `docs/CONVENTIONS.md` (ou este arquivo);
+- uma regra de segurança → `docs/SECURITY.md`;
+- uma decisão tomada → um novo registro em `docs/adr/`. Uma decisão ainda em aberto é uma decisão, não uma tarefa: apresente as opções ao usuário.
 
-At the end of a task, list anything discovered on the way that the next session would trip on (a tooling or deployment gotcha, a rule that turned out to be needed), and where it belongs: a gotcha goes to `docs/DEVELOPMENT.md` section 8. If there is nothing, say so.
+Ao fim de uma tarefa, liste tudo que foi descoberto no caminho e em que a próxima sessão tropeçaria (uma pegadinha de ferramenta ou de deploy, uma regra que se mostrou necessária), e onde isso pertence: uma pegadinha vai para a seção 8 do `docs/DEVELOPMENT.md`. Se não houver nada, diga isso.
 
-## 9. Git and Publishing
+### Documentação de produto
 
-- **Before writing any code, check the current branch (`git branch --show-current`). It must be `develop`.** If it is not, stop, report the branch and ask the user to switch. Do not switch, pull or create branches on your own.
-- Do not commit, push or create branches. The user does it.
-- Do not rewrite history: no force push, rebase or amend. Do not run destructive commands (`reset --hard`, `clean`, `checkout -- <file>`) without explicit authorization.
-- Feature branches go into `develop` by pull request, then `develop` into `main`, always with a merge commit.
-- Show drafts (pull request text, issues, comments) before publishing them. They may be public: apply section 4 to them too.
-- Do not create issues, labels, milestones or project board changes unless the user asks.
-- Do not deploy, and do not change the Cloudflare Pages project, its secrets or the repository settings.
+A documentação de produto e de arquitetura da Órbita fica no repositório `orbita-product-docs`. Antes de dar uma mudança por concluída, verifique se ela altera comportamento, contrato, arquitetura, segurança, operação ou decisões do produto:
 
-## 10. Completion Checklist
+- Se alterar, atualize o documento correspondente no `orbita-product-docs` no mesmo trabalho e cite o link no PR. Mapa: regra de produto, escopo ou requisito → `SDD.md` e `MATRIZ-REQUISITOS.md`; arquitetura e fluxo de requisição → `ARQUITETURA.md`; decisão nova ou revisada → um ADR em `decisoes/`; fluxos de Office e Dev → `FLUXOS.md`; roteamento e qualidade das respostas → `EVALS.md`; comandos de execução e demonstração → `DEMO.md`; prazo, ordem e cortes → `PLANO-4-DIAS.md` e `ROADMAP.md`.
+- Se não alterar, escreva no PR uma frase dizendo que nenhum documento de produto mudou.
+- Não edite o `orbita-product-docs` sem que o usuário peça ou aprove; proponha a mudança.
 
-- [ ] Scope respected; no unrelated changes
-- [ ] No secret, real host, real id or personal data anywhere in the diff (scan done)
-- [ ] The security rules of section 4 respected; guardrail test green
-- [ ] Conventions respected; the API contract checked in its code
-- [ ] lint · type check · tests · build ok (results shown)
-- [ ] Diff reviewed; no unintended files
-- [ ] Docs updated only where needed; learnings listed with their destination, or "nothing to record"
-- [ ] No commit, no push
+## 9. Git e publicação
+
+- **Antes de escrever qualquer código, verifique a branch atual (`git branch --show-current`). Ela deve ser `develop`.** Se não for, pare, reporte a branch e peça ao usuário para trocar. Não troque de branch, não faça pull nem crie branches por conta própria.
+- Não faça commit, push nem crie branches. O usuário faz isso.
+- Não reescreva o histórico: sem force push, rebase ou amend. Não execute comandos destrutivos (`reset --hard`, `clean`, `checkout -- <file>`) sem autorização explícita.
+- Branches de feature entram em `develop` por pull request, depois `develop` em `main`, sempre com um merge commit.
+- Mostre rascunhos (texto de pull request, issues, comentários) antes de publicá-los. Eles podem ser públicos: aplique a seção 4 a eles também.
+- Não crie issues, labels, milestones nem mudanças no project board, a menos que o usuário peça.
+- Não faça deploy, e não mude o projeto Cloudflare Pages, seus secrets nem as configurações do repositório.
+
+## 10. Checklist de conclusão
+
+- [ ] Escopo respeitado; sem mudanças não relacionadas
+- [ ] Nenhum segredo, host real, id real ou dado pessoal em nenhum lugar do diff (varredura feita)
+- [ ] As regras de segurança da seção 4 respeitadas; teste de guardrail verde
+- [ ] Convenções respeitadas; o contrato da API conferido no código dele
+- [ ] lint · checagem de tipos · testes · build ok (resultados mostrados)
+- [ ] Diff revisado; sem arquivos não intencionais
+- [ ] Documentação atualizada apenas onde necessário; aprendizados listados com seu destino, ou "nada a registrar"
+- [ ] Documentação de produto (`orbita-product-docs`) verificada: atualizada, ou PR diz que nada mudou
+- [ ] Sem commit, sem push

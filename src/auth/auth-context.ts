@@ -4,7 +4,20 @@ import { createContext, useContext } from 'react';
 export type SessionNotice = 'expired' | 'idle' | 'login_failed';
 
 // Who is signed in, from GET /auth/me.
-export type User = { id: string; name: string; email: string };
+export type UserRole = 'MEMBER' | 'TENANT_ADMIN';
+
+export type UserTeam = { id: string; name: string };
+
+export type User = {
+  id     : string;
+  name   : string;
+  email  : string;
+  // A TENANT_ADMIN reads the audit trail of the tenant; a MEMBER does not.
+  role   : UserRole;
+  tenant : { id: string; name: string };
+  // The teams the user belongs to: the only ones a request can be made for.
+  teams  : UserTeam[];
+};
 
 export type AuthState =
   | { status: 'loading' }
@@ -15,19 +28,8 @@ export type AuthState =
 
 export type AuthContextValue = {
   state         : AuthState;
-  // @template:login-password:start
   // Signs in with an email and a password. Throws an ApiError when the API refuses; the session then does not start.
   login         : (email: string, password: string) => Promise<void>;
-  // @template:login-password:end
-  // @template:login-google:start
-  // Sends the browser to Google, through the Functions. returnTo is the page to open afterwards.
-  startLogin    : (returnTo: string) => void;
-  // The last step of the login, on /auth/callback. Resolves true when the session started; on any failure the login
-  // page shows a generic message and it resolves false.
-  completeLogin : (code: string, state: string) => Promise<boolean>;
-  // The login came back with an error, or without the data it needs.
-  failLogin     : () => void;
-  // @template:login-google:end
   // Checks the session again, after a temporary failure.
   retry         : () => void;
   // Ends the session. Throws when the request did not reach the Functions (offline): the session is then kept.

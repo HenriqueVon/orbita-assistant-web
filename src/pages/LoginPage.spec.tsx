@@ -4,31 +4,18 @@ import userEvent from '@testing-library/user-event';
 import { render } from '@/i18n/test-render';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-// @template:login-password:start
 import { ApiError } from '@/api/client';
-// @template:login-password:end
 import { AuthContext, type AuthContextValue, type AuthState } from '@/auth/auth-context';
+import { testUser } from '@/auth/test-user';
 import { LoginPage } from './LoginPage';
 
-const user = { id: 'user-1', name: 'Example Person', email: 'person@example.com' };
+const user = testUser();
 
 function renderLogin(state: AuthState, entry: string | { pathname: string; state: unknown } = '/login') {
-  // @template:login-password:start
   const login = vi.fn<AuthContextValue['login']>();
-  // @template:login-password:end
-  // @template:login-google:start
-  const startLogin = vi.fn();
-  // @template:login-google:end
   const value: AuthContextValue = {
     state,
-    // @template:login-password:start
     login,
-    // @template:login-password:end
-    // @template:login-google:start
-    startLogin,
-    completeLogin : vi.fn(),
-    failLogin     : vi.fn(),
-    // @template:login-google:end
     retry         : vi.fn(),
     logout        : vi.fn(),
     logoutAll     : vi.fn(),
@@ -47,12 +34,7 @@ function renderLogin(state: AuthState, entry: string | { pathname: string; state
   );
 
   return {
-    // @template:login-password:start
     login,
-    // @template:login-password:end
-    // @template:login-google:start
-    startLogin,
-    // @template:login-google:end
   };
 }
 
@@ -60,7 +42,7 @@ describe('LoginPage', () => {
   it('should show the name of the app', () => {
     renderLogin({ status: 'anonymous', notice: null });
 
-    expect(screen.getByRole('heading', { name: 'My Web App' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Órbita' })).toBeTruthy();
   });
 
   it.each([
@@ -98,7 +80,6 @@ describe('LoginPage', () => {
     expect(screen.getByText('Home page')).toBeTruthy();
   });
 
-  // @template:login-password:start
   describe('with an email and a password', () => {
     it('should send the credentials, without the spaces around the email', async () => {
       const { login } = renderLogin({ status: 'anonymous', notice: null });
@@ -143,33 +124,5 @@ describe('LoginPage', () => {
       expect((await screen.findByRole('alert')).textContent).toBe('Too many attempts. Try again in 30 seconds.');
     });
   });
-  // @template:login-password:end
 
-  // @template:login-google:start
-  describe('with Google', () => {
-    it('should start the login for the home page by default', async () => {
-      const { startLogin } = renderLogin({ status: 'anonymous', notice: null });
-
-      await userEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }));
-
-      expect(startLogin).toHaveBeenCalledWith('/');
-    });
-
-    it('should send the user back to the page they wanted after the login', async () => {
-      const { startLogin } = renderLogin({ status: 'anonymous', notice: null }, { pathname: '/login', state: { from: '/examples' } });
-
-      await userEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }));
-
-      expect(startLogin).toHaveBeenCalledWith('/examples');
-    });
-
-    it('should not start the login for another site, whatever the address asks', async () => {
-      const { startLogin } = renderLogin({ status: 'anonymous', notice: null }, { pathname: '/login', state: { from: '//example.com/phish' } });
-
-      await userEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }));
-
-      expect(startLogin).toHaveBeenCalledWith('/');
-    });
-  });
-  // @template:login-google:end
 });

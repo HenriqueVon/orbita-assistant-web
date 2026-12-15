@@ -5,10 +5,6 @@ import type { Env } from '../../server/upstream';
 export const env: Env = {
   API_URL : 'https://api.test/v1/api/',
   API_KEY : 'placeholder-api-key',
-  // @template:login-google:start
-  AUTH_PUBLIC_URL : 'https://auth-api.test/',
-  AUTH_CLIENT_ID  : 'placeholder-client-id',
-  // @template:login-google:end
 };
 
 export const ORIGIN = 'https://app.test';
@@ -33,7 +29,7 @@ export function buildRequest(path: string, options: RequestOptions = {}): Reques
   const headers = new Headers(options.headers);
   if (options.cookie) headers.set('Cookie', options.cookie);
   if (options.origin !== null) headers.set('Origin', options.origin ?? ORIGIN);
-  if (options.csrf !== false) headers.set('X-Requested-With', 'my-web-app');
+  if (options.csrf !== false) headers.set('X-Requested-With', 'orbita-assistant-web');
   if (options.body) headers.set('Content-Type', 'application/json');
 
   return new Request(`${ORIGIN}${path}`, { method: options.method ?? 'POST', headers, body: options.body });

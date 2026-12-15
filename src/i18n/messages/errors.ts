@@ -7,13 +7,7 @@ export const errors = defineMessages({
     'error.code.AUTH_TOKEN_INVALID'   : 'Your session is no longer valid. Sign in again.',
     'error.code.AUTH_SESSION_REVOKED' : 'Your session was ended. Sign in again.',
     'error.code.AUTH_SESSION_MISSING' : 'You are not signed in.',
-    // @template:login-password:start
     'error.code.AUTH_INVALID_CREDENTIALS' : 'The email or the password is wrong.',
-    // @template:login-password:end
-    // @template:login-google:start
-    'error.code.AUTH_CODE_INVALID'    : 'The sign-in could not be completed. Try again.',
-    'error.code.LOGIN_STATE_INVALID'  : 'The sign-in expired or is invalid. Try again.',
-    // @template:login-google:end
     'error.code.FORBIDDEN'            : 'Your account has no access to this app.',
     'error.code.CSRF_REJECTED'        : 'The request was refused for security. Reload the page.',
     'error.code.API_UNAVAILABLE'      : 'Could not reach the server. Try again in a moment.',
@@ -23,6 +17,10 @@ export const errors = defineMessages({
     'error.code.NOT_FOUND'            : 'Not found. It may have been removed.',
     'error.code.CONFLICT'             : 'A record with this data already exists, or it is in use.',
     'error.code.PAYLOAD_TOO_LARGE'    : 'The data sent is too large.',
+    'error.code.BUDGET_EXCEEDED'      : 'The monthly budget of this team is used up. The request was not made and nothing was charged.',
+    'error.code.BUDGET_NOT_CONFIGURED': 'This team has no budget, so it cannot make requests.',
+    'error.code.MODEL_TIMEOUT'        : 'The model did not answer in time. Nothing was charged. Try again.',
+    'error.code.INSUFFICIENT_ROLE'    : 'Only an administrator of the tenant can see this.',
     'error.seconds'                   : '{count} seconds',
     'error.minute'                    : '1 minute',
     'error.minutes'                   : '{count} minutes',
@@ -39,13 +37,7 @@ export const errors = defineMessages({
     'error.code.AUTH_TOKEN_INVALID'   : 'Sua sessão não é mais válida. Entre de novo.',
     'error.code.AUTH_SESSION_REVOKED' : 'Sua sessão foi encerrada. Entre de novo.',
     'error.code.AUTH_SESSION_MISSING' : 'Você não está conectado.',
-    // @template:login-password:start
     'error.code.AUTH_INVALID_CREDENTIALS' : 'O email ou a senha está errado.',
-    // @template:login-password:end
-    // @template:login-google:start
-    'error.code.AUTH_CODE_INVALID'    : 'Não foi possível concluir o login. Tente de novo.',
-    'error.code.LOGIN_STATE_INVALID'  : 'O login expirou ou é inválido. Tente de novo.',
-    // @template:login-google:end
     'error.code.FORBIDDEN'            : 'Sua conta não tem acesso a este app.',
     'error.code.CSRF_REJECTED'        : 'A requisição foi recusada por segurança. Recarregue a página.',
     'error.code.API_UNAVAILABLE'      : 'Não foi possível falar com o servidor. Tente de novo em instantes.',
@@ -55,6 +47,10 @@ export const errors = defineMessages({
     'error.code.NOT_FOUND'            : 'Não encontrado. Talvez tenha sido removido.',
     'error.code.CONFLICT'             : 'Já existe um registro com esses dados, ou ele está em uso.',
     'error.code.PAYLOAD_TOO_LARGE'    : 'Os dados enviados são grandes demais.',
+    'error.code.BUDGET_EXCEEDED'      : 'O orçamento mensal desta equipe acabou. O pedido não foi feito e nada foi cobrado.',
+    'error.code.BUDGET_NOT_CONFIGURED': 'Esta equipe não tem orçamento, então não pode fazer pedidos.',
+    'error.code.MODEL_TIMEOUT'        : 'O modelo não respondeu a tempo. Nada foi cobrado. Tente de novo.',
+    'error.code.INSUFFICIENT_ROLE'    : 'Só um administrador do tenant pode ver isto.',
     'error.seconds'                   : '{count} segundos',
     'error.minute'                    : '1 minuto',
     'error.minutes'                   : '{count} minutos',
@@ -71,12 +67,8 @@ export const errors = defineMessages({
 // The codes that have a message of their own; any other code falls back to the one of its status.
 export const ERROR_CODES = [
   'AUTH_TOKEN_EXPIRED', 'AUTH_TOKEN_INVALID', 'AUTH_SESSION_REVOKED', 'AUTH_SESSION_MISSING',
-  // @template:login-password:start
   'AUTH_INVALID_CREDENTIALS',
-  // @template:login-password:end
-  // @template:login-google:start
-  'AUTH_CODE_INVALID', 'LOGIN_STATE_INVALID',
-  // @template:login-google:end
   'FORBIDDEN', 'CSRF_REJECTED', 'API_UNAVAILABLE', 'BFF_MISCONFIGURED', 'METHOD_NOT_ALLOWED', 'NETWORK_ERROR', 'NOT_FOUND',
   'CONFLICT', 'PAYLOAD_TOO_LARGE',
+  'BUDGET_EXCEEDED', 'BUDGET_NOT_CONFIGURED', 'MODEL_TIMEOUT', 'INSUFFICIENT_ROLE',
 ] as const;

@@ -1,9 +1,7 @@
 import type { Language } from './language';
+import { assistant } from './messages/assistant';
 import { common } from './messages/common';
 import { errors } from './messages/errors';
-// @template:example:start
-import { examples } from './messages/examples';
-// @template:example:end
 import { shell } from './messages/shell';
 import { validation } from './messages/validation';
 
@@ -11,19 +9,15 @@ import { validation } from './messages/validation';
 // the two always have the same keys. Add an area per screen or group of screens.
 const areas = [
   common,
+  assistant,
   errors,
-  // @template:example:start
-  examples,
-  // @template:example:end
   shell,
   validation,
 ];
 
 type Dictionary = typeof common['en']
+  & typeof assistant['en']
   & typeof errors['en']
-  // @template:example:start
-  & typeof examples['en']
-  // @template:example:end
   & typeof shell['en']
   & typeof validation['en'];
 

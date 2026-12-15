@@ -6,21 +6,15 @@ import { ApiError } from '@/api/client';
 import { AuthContext, type AuthContextValue } from '@/auth/auth-context';
 import { ToastProvider } from '@/components/ToastProvider';
 import { render } from '@/i18n/test-render';
+import { testUser } from '@/auth/test-user';
 import { UserMenu } from './UserMenu';
 
-const user = { id: 'user-1', name: 'Example Person', email: 'person@example.com' };
+const user = testUser();
 
 function renderMenu(logout: AuthContextValue['logout']) {
   const value: AuthContextValue = {
     state     : { status: 'authenticated', user },
-    // @template:login-password:start
     login     : vi.fn(),
-    // @template:login-password:end
-    // @template:login-google:start
-    startLogin    : vi.fn(),
-    completeLogin : vi.fn(),
-    failLogin     : vi.fn(),
-    // @template:login-google:end
     retry     : vi.fn(),
     logout,
     logoutAll : vi.fn(),

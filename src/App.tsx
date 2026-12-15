@@ -6,15 +6,12 @@ import { RequireAuth } from '@/auth/RequireAuth';
 import { ToastProvider } from '@/components/ToastProvider';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import { AppShell } from '@/layout/AppShell';
-// @template:login-google:start
-import { CallbackPage } from '@/pages/CallbackPage';
-// @template:login-google:end
-// @template:example:start
-import { ExamplesPage } from '@/pages/examples/ExamplesPage';
-// @template:example:end
+import { AuditPage } from '@/pages/AuditPage';
+import { DevPage } from '@/pages/DevPage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { OfficePage } from '@/pages/OfficePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -42,14 +39,11 @@ export function App() {
             <AuthProvider>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
-                {/* @template:login-google:start */}
-                <Route path="/auth/callback" element={<CallbackPage />} />
-                {/* @template:login-google:end */}
                 <Route element={<RequireAuth><AppShell /></RequireAuth>}>
                   <Route path="/" element={<HomePage />} />
-                  {/* @template:example:start */}
-                  <Route path="/examples" element={<ExamplesPage />} />
-                  {/* @template:example:end */}
+                  <Route path="/office" element={<OfficePage />} />
+                  <Route path="/dev" element={<DevPage />} />
+                  <Route path="/audit" element={<AuditPage />} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Route>
               </Routes>

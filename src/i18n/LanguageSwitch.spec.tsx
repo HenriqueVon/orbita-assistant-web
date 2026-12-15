@@ -29,12 +29,12 @@ describe('LanguageSwitch', () => {
 
     expect(screen.getByText('Página 1 de 3')).toBeTruthy();
     expect(screen.getByLabelText('Idioma')).toBeTruthy();
-    expect(window.localStorage.getItem('my-web-app:language')).toBe('pt-BR');
+    expect(window.localStorage.getItem('orbita-assistant-web:language')).toBe('pt-BR');
     expect(document.documentElement.lang).toBe('pt-BR');
   });
 
   it('should start in the language saved in this browser', () => {
-    window.localStorage.setItem('my-web-app:language', 'pt-BR');
+    window.localStorage.setItem('orbita-assistant-web:language', 'pt-BR');
 
     render(<LanguageSwitch />);
 

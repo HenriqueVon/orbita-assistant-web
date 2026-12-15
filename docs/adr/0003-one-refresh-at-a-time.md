@@ -1,27 +1,27 @@
-# 0003. Only one refresh of the session runs at a time, across tabs
+# 0003. Apenas um refresh da sessão roda por vez, entre abas
 
-- **Status:** Accepted
-- **Date:** 2026-11-23
+- **Status:** Aceito
+- **Data:** 2026-11-23
 
-## Context
+## Contexto
 
-The access token is short-lived. When it expires, the app trades the refresh token for a new pair. An API that **rotates** refresh tokens gives a new refresh token each time and ends the whole session when a replaced one is used again, because that means it leaked. Two calls that get `401` at the same moment, or two tabs of the same browser, would each try to refresh with the same cookie: the second one would present a replaced token and end the session of a user who did nothing wrong.
+O token de acesso tem vida curta. Quando ele expira, o app troca o refresh token por um novo par. Uma API que **rotaciona** os refresh tokens entrega um novo refresh token a cada vez e encerra a sessão inteira quando um token já substituído é usado de novo, porque isso significa que ele vazou. Duas chamadas que recebem `401` no mesmo instante, ou duas abas do mesmo navegador, tentariam cada uma fazer refresh com o mesmo cookie: a segunda apresentaria um token substituído e encerraria a sessão de um usuário que não fez nada de errado.
 
-## Decision
+## Decisão
 
-Refreshing is serialized: inside a tab, every call that finds the token expired waits for the same promise (`refreshSession` in `src/api/client.ts`); across tabs, the refresh runs inside a Web Lock (`navigator.locks`), so the second tab waits for the first and then sends the cookie that the first one set. Logout and logout from every device take the same lock: a logout that crossed a refresh could clear the cookies before the late answer of the refresh set new ones, and the browser would keep a session the user had just left. Only a `401 AUTH_TOKEN_EXPIRED` refreshes, once per call, and a refresh that fails for a temporary reason (`429`, `5xx`, network) is thrown to the screen without ending the session.
+O refresh é serializado: dentro de uma aba, toda chamada que encontra o token expirado espera pela mesma promise (`refreshSession` em `src/api/client.ts`); entre abas, o refresh roda dentro de um Web Lock (`navigator.locks`), então a segunda aba espera pela primeira e depois envia o cookie que a primeira definiu. O logout e o logout de todos os dispositivos usam o mesmo lock: um logout que cruzasse um refresh poderia limpar os cookies antes de a resposta tardia do refresh definir novos, e o navegador manteria uma sessão que o usuário acabara de deixar. Só um `401 AUTH_TOKEN_EXPIRED` faz refresh, uma vez por chamada, e um refresh que falha por um motivo temporário (`429`, `5xx`, rede) é lançado para a tela sem encerrar a sessão.
 
-## Alternatives considered
+## Alternativas consideradas
 
-- **Refresh before the token expires, on a timer.** It narrows the window but does not close it, and it keeps a session alive in a tab nobody uses, against the idle logout.
-- **Let the BFF refresh on the fly.** The Function that finds the access cookie missing could refresh before forwarding. It removes the logic from the browser, but concurrent requests still race, and Functions share no memory to lock on. A lock in the browser is where the race can be closed.
-- **An API that tolerates a replaced token for a few seconds.** A reasonable choice on the API side (a grace window), which makes this less critical, but the app cannot assume it.
+- **Fazer refresh antes de o token expirar, com um timer.** Reduz a janela mas não a fecha, e mantém viva uma sessão em uma aba que ninguém usa, contra o logout por inatividade.
+- **Deixar o BFF fazer o refresh na hora.** A Function que encontra o cookie de acesso ausente poderia fazer o refresh antes de encaminhar. Isso tira a lógica do navegador, mas as requisições concorrentes ainda disputam, e as Functions não compartilham memória para travar. Um lock no navegador é onde a corrida pode ser fechada.
+- **Uma API que tolera um token substituído por alguns segundos.** Uma escolha razoável do lado da API (uma janela de tolerância), que torna isto menos crítico, mas o app não pode presumi-la.
 
-## Consequences
+## Consequências
 
-- Rotation with reuse detection works for users with several tabs open, and a stolen refresh token is still detected.
-- `navigator.locks` is widely available; without it the code falls back to the promise inside the tab, and two tabs can race. That is accepted for the few browsers without it.
-- The refresh cookie is `SameSite=Strict`, so a refresh made from a cross-site navigation does not send it. The app starts from its own page after a login for that reason (the callback is a route of the SPA, not a redirect from a Function).
-- The second tab still makes its own refresh after it gets the lock. It is safe, because it sends the cookie the first tab already renewed, and it costs one call. Skipping it would need a shared marker of "renewed a moment ago" and a way to know it is still valid.
-- `tests/contract/` proves the rotation and the replay against the fake API; `src/api/client.spec.ts` proves the single refresh for many calls; and `e2e/session.spec.ts` proves the lock itself in a real browser: two tabs reload together after the access token expired, with a refresh whose answer is slow so that the two really overlap. With the lock removed from `refreshSession` that test fails (the second tab presents the replaced token and the session ends), which is how it was checked. An earlier version of the test, without the slow answer, passed without the lock, because the two requests did not overlap: a test of a race has to make the race happen.
-- The logout takes the same lock, and `e2e/session.spec.ts` proves it with the same slow refresh: one tab refreshes, another signs out meanwhile, and no cookie of the session may be left. With the lock removed from `logout` and `logoutAll` that test fails (the late refresh sets the cookies after the logout cleared them), and so do the three tests of `src/api/client.spec.ts` that cover it. The contract asks the API to end the whole session on a logout, so the worst case without the lock is a cookie that no longer works, not a live session.
+- A rotação com detecção de reuso funciona para usuários com várias abas abertas, e um refresh token roubado ainda é detectado.
+- O `navigator.locks` está amplamente disponível; sem ele, o código recorre à promise dentro da aba, e duas abas podem disputar. Isso é aceito para os poucos navegadores sem ele.
+- O cookie de refresh é `SameSite=Strict`, então um refresh feito a partir de uma navegação entre sites não o envia. O app começa a partir da própria página depois de um login por esse motivo (o callback é uma rota da SPA, não um redirecionamento de uma Function).
+- A segunda aba ainda faz o seu próprio refresh depois de obter o lock. É seguro, porque ela envia o cookie que a primeira aba já renovou, e custa uma chamada. Pulá-lo exigiria um marcador compartilhado de "renovado há um instante" e uma forma de saber que ele ainda é válido.
+- O `tests/contract/` prova a rotação e o replay contra a API falsa; o `src/api/client.spec.ts` prova o refresh único para várias chamadas; e o `e2e/session.spec.ts` prova o próprio lock em um navegador real: duas abas recarregam juntas depois de o token de acesso expirar, com um refresh cuja resposta é lenta para que as duas realmente se sobreponham. Com o lock removido de `refreshSession`, esse teste falha (a segunda aba apresenta o token substituído e a sessão termina), que foi como ele foi verificado. Uma versão anterior do teste, sem a resposta lenta, passava sem o lock, porque as duas requisições não se sobrepunham: um teste de corrida precisa fazer a corrida acontecer.
+- O logout usa o mesmo lock, e o `e2e/session.spec.ts` o prova com o mesmo refresh lento: uma aba faz refresh, outra faz logout nesse meio-tempo, e nenhum cookie da sessão pode sobrar. Com o lock removido de `logout` e `logoutAll`, esse teste falha (o refresh tardio define os cookies depois de o logout os limpar), e os três testes do `src/api/client.spec.ts` que o cobrem também. O contrato pede que a API encerre a sessão inteira em um logout, então o pior caso sem o lock é um cookie que não funciona mais, não uma sessão viva.

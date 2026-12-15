@@ -13,10 +13,6 @@ export type TextRule = {
 
 // The limits are the ones of the create schema of the API.
 export const RULES = {
-  // @template:example:start
-  exampleName        : { field: 'name', min: 3, max: 100 },
-  exampleDescription : { field: 'description', min: 0, max: 255, optional: true },
-  // @template:example:end
 } as const satisfies Record<string, TextRule>;
 
 // Returns the message of the first problem, or null when the value is valid. The value is checked without the spaces

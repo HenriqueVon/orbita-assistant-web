@@ -1,27 +1,27 @@
-# 0001. A backend for the frontend keeps the tokens in HttpOnly cookies
+# 0001. Um backend for the frontend mantém os tokens em cookies HttpOnly
 
-- **Status:** Accepted
-- **Date:** 2026-11-23
+- **Status:** Aceito
+- **Data:** 2026-11-23
 
-## Context
+## Contexto
 
-A single-page app that signs users in needs somewhere to keep the access token and the refresh token. Anything JavaScript can read can be stolen by one cross-site scripting bug, in the app or in any dependency of it, and a refresh token lasts for weeks. The API also has a key that identifies the app, and a key shipped in the bundle is public.
+Uma single-page app que autentica usuários precisa de um lugar para guardar o token de acesso e o refresh token. Tudo que o JavaScript consegue ler pode ser roubado por um único bug de cross-site scripting, no app ou em qualquer dependência dele, e um refresh token dura semanas. A API também tem uma chave que identifica o app, e uma chave embutida no bundle é pública.
 
-## Decision
+## Decisão
 
-JavaScript in the page never holds, reads or sees a token or the API key: the browser keeps the tokens only in cookies that scripts cannot read. A thin **backend for the frontend (BFF)**, a set of Functions on the same origin as the page, signs the user in with the API, keeps the tokens in `__Host-` cookies that are `HttpOnly`, `Secure` and `SameSite=Strict`, and forwards each call to the API adding the key and the access token as a Bearer token. Answers carry no token. State-changing requests need the same `Origin` and a custom header, and only paths of an allowlist are forwarded.
+O JavaScript da página nunca guarda, lê nem vê um token ou a API key: o navegador mantém os tokens apenas em cookies que scripts não conseguem ler. Um **backend for the frontend (BFF)** fino, um conjunto de Functions na mesma origem da página, autentica o usuário na API, mantém os tokens em cookies `__Host-` que são `HttpOnly`, `Secure` e `SameSite=Strict`, e encaminha cada chamada à API adicionando a chave e o token de acesso como um Bearer token. As respostas não carregam token. As requisições que mudam estado exigem o mesmo `Origin` e um header personalizado, e apenas os paths de uma allowlist são encaminhados.
 
-## Alternatives considered
+## Alternativas consideradas
 
-- **Tokens in `localStorage` or `sessionStorage`.** Simple, and the standard in many tutorials, but readable by any script that runs in the page. One XSS bug exposes a session that lasts for weeks.
-- **Tokens in memory, refresh token in a cookie.** Better, but the access token is still readable in the page, and the API key would still need a home.
-- **Calling the API directly from the browser.** No server of our own, but it exposes the key, needs CORS on the API and still leaves the token problem.
-- **A server-rendered framework** (Next.js, Remix). It solves the same problem and more, at the price of a different programming model and a server runtime to host. The SPA plus a few Functions is the smaller piece.
+- **Tokens em `localStorage` ou `sessionStorage`.** Simples, e o padrão em muitos tutoriais, mas legível por qualquer script que rode na página. Um único bug de XSS expõe uma sessão que dura semanas.
+- **Tokens na memória, refresh token em um cookie.** Melhor, mas o token de acesso ainda é legível na página, e a API key ainda precisaria de um lar.
+- **Chamar a API diretamente do navegador.** Nenhum servidor nosso, mas expõe a chave, exige CORS na API e ainda deixa o problema do token.
+- **Um framework com renderização no servidor** (Next.js, Remix). Resolve o mesmo problema e mais, ao preço de um modelo de programação diferente e de um runtime de servidor para hospedar. A SPA mais algumas Functions é a peça menor.
 
-## Consequences
+## Consequências
 
-- An XSS bug can still make requests as the user while the page is open, but it cannot take the session away, and the key never leaks.
-- The app needs the Functions to run, also in development: `npm run dev` starts them next to Vite, and the browser talks to one origin, so there is no CORS.
-- Every new API path is added to the allowlist on purpose. That costs a line and a test, and it keeps the app from becoming an open proxy.
-- The cookies expire with the tokens: the access cookie has the lifetime of the access token, so a missing cookie means "refresh". The refresh cookie lasts as long as the refresh token of the API, which the Functions cannot read; the API enforces the real lifetime.
-- The CSRF defense relies on `SameSite=Strict`, the check of `Origin` and a header a cross-site form cannot set. It does not replace the checks of the API.
+- Um bug de XSS ainda pode fazer requisições como o usuário enquanto a página está aberta, mas não consegue tirar a sessão dele, e a chave nunca vaza.
+- O app precisa das Functions para rodar, também em desenvolvimento: o `npm run dev` as inicia ao lado do Vite, e o navegador conversa com uma única origem, então não há CORS.
+- Todo novo path de API é adicionado à allowlist de propósito. Isso custa uma linha e um teste, e impede que o app vire um proxy aberto.
+- Os cookies expiram junto com os tokens: o cookie de acesso tem o tempo de vida do token de acesso, então um cookie ausente significa "faça refresh". O cookie de refresh dura tanto quanto o refresh token da API, que as Functions não conseguem ler; a API faz valer o tempo de vida real.
+- A defesa contra CSRF depende de `SameSite=Strict`, da verificação do `Origin` e de um header que um formulário de outro site não consegue definir. Ela não substitui as verificações da API.

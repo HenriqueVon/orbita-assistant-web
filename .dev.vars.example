@@ -10,11 +10,3 @@ API_URL=http://localhost:4010/v1/api
 # API key (x-api-key) of the API. Never put it in a VITE_ variable: those reach the browser.
 API_KEY=replace-with-the-api-key
 
-# @template:login-google:start
-# Base URL of the service that signs the user in with Google, without the version path. The browser is
-# redirected here to start the login. Locally it is the fake API as well.
-AUTH_PUBLIC_URL=http://localhost:4010
-
-# Public client id of this app at that service.
-AUTH_CLIENT_ID=replace-with-the-public-client-id
-# @template:login-google:end

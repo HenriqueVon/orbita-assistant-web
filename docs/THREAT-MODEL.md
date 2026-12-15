@@ -1,17 +1,17 @@
-# Threat model
+# Modelo de ameaças
 
-What the design protects, from whom, how, and what it leaves to others. It is short on purpose: each row points to the code that does the work and to the test that fails if it stops. The rules to follow when writing code are in [SECURITY.md](SECURITY.md); the reasons for the choices are in [adr/](adr/README.md).
+O que o design protege, de quem, como, e o que ele deixa para outros. Ele é curto de propósito: cada linha aponta para o código que faz o trabalho e para o teste que falha se ele parar. As regras a seguir ao escrever código estão em [SECURITY.md](SECURITY.md); os motivos das escolhas estão em [adr/](adr/README.md).
 
-## Assets
+## Ativos
 
-| Asset | Why it matters |
+| Ativo | Por que importa |
 |---|---|
-| The session of a user (access and refresh tokens) | Anyone who holds it acts as the user, for weeks if the refresh token leaks |
-| The API key of the app | It identifies the app to the API. A leaked key lets anyone call the API as this app |
-| The data the API returns to a signed-in user | The point of the app |
-| The integrity of what the user sends | A forged request must not change data on behalf of the user |
+| A sessão de um usuário (tokens de acesso e de refresh) | Quem a detém age como o usuário, por semanas se o refresh token vazar |
+| A API key do app | Ela identifica o app para a API. Uma chave vazada deixa qualquer pessoa chamar a API como este app |
+| Os dados que a API devolve a um usuário autenticado | O objetivo do app |
+| A integridade do que o usuário envia | Uma requisição forjada não pode alterar dados em nome do usuário |
 
-## Actors and trust boundaries
+## Atores e fronteiras de confiança
 
 ```
  user's browser ──(1)──▶ Cloudflare edge: static files + Functions ──(2)──▶ the API
@@ -20,50 +20,49 @@ What the design protects, from whom, how, and what it leaves to others. It is sh
    └─ pages of other sites, extensions
 ```
 
-1. **Browser to Functions.** The browser is untrusted: it can be driven by a script injected into the page, or by another site that tricks the user into a request. The Functions trust nothing it sends except the cookies they set themselves.
-2. **Functions to API.** The Functions are trusted and hold the key. The API trusts the key and the token and still validates everything.
+1. **Navegador para Functions.** O navegador não é confiável: ele pode ser conduzido por um script injetado na página, ou por outro site que engana o usuário para fazer uma requisição. As Functions não confiam em nada que ele envia, exceto nos cookies que elas mesmas definiram.
+2. **Functions para API.** As Functions são confiáveis e guardam a chave. A API confia na chave e no token e ainda valida tudo.
 
-Out of scope: a compromised device, browser or extension of the user; a compromised Cloudflare or GitHub account; a breach of the API.
+Fora do escopo: um dispositivo, navegador ou extensão comprometidos do usuário; uma conta comprometida da Cloudflare ou do GitHub; uma violação da API.
 
-## Threats and mitigations
+## Ameaças e mitigações
 
-| # | Threat | Mitigation | Where | Fails if it breaks |
+| # | Ameaça | Mitigação | Onde | Falha se quebrar |
 |---|---|---|---|---|
-| 1 | A script injected into the page **steals the tokens** | Tokens only in `__Host-` HttpOnly cookies; none in JavaScript, storage or URLs. React escaping only; no `dangerouslySetInnerHTML` | `server/cookies.ts`, `src/` | `tests/bff/*`, `tests/contract/` (no token in any body), `tests/repo/guardrails.spec.ts`, `e2e/security.spec.ts` (what a script of the page can see) |
-| 2 | The same script **makes requests as the user** | Not preventable by cookies. Limited by the CSP (no inline script, no external host to send data to) and by the API, which checks every call | `public/_headers` | `tests/repo/csp.spec.ts`, `e2e/security.spec.ts` (no violation in a real browser) |
-| 3 | **CSRF**: another site sends a write with the user's cookies | `SameSite=Strict`; a write needs the same `Origin` and a custom header, which a cross-site form cannot set and a cross-site `fetch` cannot send without a preflight the Functions never allow | `server/security.ts` | `tests/bff/proxy.spec.ts`, `session.spec.ts`, `e2e/security.spec.ts` |
-| 4 | A **subdomain** or an insecure page overwrites the cookies | `__Host-` prefix: `Secure`, `Path=/`, no `Domain` | `server/cookies.ts` | `tests/bff/session.spec.ts` (exact `Set-Cookie`) |
-| 5 | The proxy becomes an **open proxy** (any path, any method, a path that climbs) | An allowlist of routes with their methods; `.`, `..` and empty segments refused; each segment encoded; the base URL is fixed on the server; redirects are not followed | `server/routes.ts`, `functions/api/[[path]].ts`, `server/upstream.ts` | `tests/bff/proxy.spec.ts`, `routes.spec.ts`, `e2e/security.spec.ts` |
-| 6 | A **refresh token is stolen** and replayed | The API rotates it and ends the session when a replaced one is used again; the cookie is `Strict` and HttpOnly | the API, `functions/api/auth/refresh.ts` | `tests/contract/` (the replay ends the session) |
-| 7 | **Two refreshes at once** end the session of an honest user | One refresh at a time inside a tab and, with Web Locks, across tabs | `src/api/client.ts`, [ADR 0003](adr/0003-one-refresh-at-a-time.md) | `src/api/client.spec.ts`, `e2e/session.spec.ts` (two tabs, a slow refresh, a real browser) |
-| 8 | **OAuth code interception** or login CSRF (Google login) | PKCE with S256; the verifier and the `state` are created by the Functions and kept in an HttpOnly `Lax` cookie; the `state` is compared before the exchange; a code works once; redirect URLs are exact | `functions/api/auth/google/start.ts`, `exchange.ts` | `tests/bff/google.spec.ts`, `tests/contract/` | <!-- @template:login-google:line -->
-| 9 | The **API key leaks** | Only in the environment of the Functions; never in a `VITE_` variable, the bundle or a response; guardrails and secret scanning | `server/upstream.ts`, `.dev.vars` | `tests/repo/guardrails.spec.ts` |
+| 1 | Um script injetado na página **rouba os tokens** | Tokens apenas em cookies `__Host-` HttpOnly; nenhum no JavaScript, no storage ou nas URLs. Apenas o escape do React; sem `dangerouslySetInnerHTML` | `server/cookies.ts`, `src/` | `tests/bff/*`, `tests/contract/` (nenhum token em nenhum body), `tests/repo/guardrails.spec.ts`, `e2e/security.spec.ts` (o que um script da página consegue ver) |
+| 2 | O mesmo script **faz requisições como o usuário** | Não dá para impedir com cookies. Limitado pela CSP (sem script inline, sem host externo para enviar dados) e pela API, que verifica toda chamada | `public/_headers` | `tests/repo/csp.spec.ts`, `e2e/security.spec.ts` (nenhuma violação em um navegador real) |
+| 3 | **CSRF**: outro site envia uma escrita com os cookies do usuário | `SameSite=Strict`; uma escrita precisa do mesmo `Origin` e de um header personalizado, que um formulário de outro site não consegue definir e que um `fetch` de outro site não consegue enviar sem um preflight que as Functions nunca permitem | `server/security.ts` | `tests/bff/proxy.spec.ts`, `session.spec.ts`, `e2e/security.spec.ts` |
+| 4 | Um **subdomínio** ou uma página insegura sobrescreve os cookies | Prefixo `__Host-`: `Secure`, `Path=/`, sem `Domain` | `server/cookies.ts` | `tests/bff/session.spec.ts` (`Set-Cookie` exato) |
+| 5 | O proxy vira um **proxy aberto** (qualquer path, qualquer método, um path que sobe) | Uma allowlist de rotas com seus métodos; `.`, `..` e segmentos vazios recusados; cada segmento codificado; a URL base é fixa no servidor; os redirecionamentos não são seguidos | `server/routes.ts`, `functions/api/[[path]].ts`, `server/upstream.ts` | `tests/bff/proxy.spec.ts`, `routes.spec.ts`, `e2e/security.spec.ts` |
+| 6 | Um **refresh token é roubado** e reutilizado | A API o rotaciona e encerra a sessão quando um token substituído é usado de novo; o cookie é `Strict` e HttpOnly | a API, `functions/api/auth/refresh.ts` | `tests/contract/` (o replay encerra a sessão) |
+| 7 | **Dois refreshes ao mesmo tempo** encerram a sessão de um usuário honesto | Um refresh por vez dentro de uma aba e, com Web Locks, entre abas | `src/api/client.ts`, [ADR 0003](adr/0003-one-refresh-at-a-time.md) | `src/api/client.spec.ts`, `e2e/session.spec.ts` (duas abas, um refresh lento, um navegador real) |
+| 9 | A **API key vaza** | Apenas no environment das Functions; nunca em uma variável `VITE_`, no bundle ou em uma resposta; guardrails e secret scanning | `server/upstream.ts`, `.dev.vars` | `tests/repo/guardrails.spec.ts` |
 | 10 | **Clickjacking** | `frame-ancestors 'none'`, `X-Frame-Options: DENY` | `public/_headers` | `tests/repo/csp.spec.ts`, `e2e/security.spec.ts` |
-| 11 | **Authenticated data stays in a cache** (browser, proxy, CDN) | `Cache-Control: no-store` on every Function answer and on proxied responses; only `/assets/*`, which hold no data, are cached | `server/upstream.ts` | `tests/bff/proxy.spec.ts` |
-| 12 | **Information leaks** through errors or logs | Generic messages with a code; the raw message of the server is never shown; logs carry an event name and safe fields, never tokens, cookies, codes, passwords or bodies | `src/lib/errors.ts`, `server/session.ts` | `tests/bff/*` (the logs are checked) |
-| 13 | A **huge body** or a slow API exhausts the Function | Request bodies over 1 MiB (16 KiB for the sign-in route, which anyone can reach) are refused with `413` before they are parsed or the API is called; calls to the API time out after 10 seconds | `server/body.ts`, `server/upstream.ts`, the sign-in Function in `functions/api/auth/` | `tests/bff/proxy.spec.ts` and the spec of the sign-in Function in `tests/bff/` |
-| 14 | The user **thinks they signed out** while the session lives (offline logout, a closed tab) | A logout that does not reach the Functions keeps the session and says so; the idle logout closes the screen and sends the logout when the app opens again. A logout waits for a refresh in progress (it takes the same lock), so the late answer of that refresh cannot set cookies after the logout cleared them | `src/api/client.ts`, `src/auth/AuthProvider.tsx` | `src/auth/AuthProvider.spec.tsx`, `src/layout/UserMenu.spec.tsx`, `src/api/client.spec.ts`, `e2e/session.spec.ts` (offline; a logout during a slow refresh) |
-| 15 | **Brute force** of the login | The API limits attempts and answers `429` with `Retry-After`; the app shows when to try again and does not retry | the API | `src/pages/LoginPage.spec.tsx` | <!-- @template:login-password:line -->
-| 16 | A **compromised dependency or workflow** | Lock file; Dependabot; CodeQL; `npm audit` in CI; least-privilege workflows; secrets only in the `dev` and `prd` environments and never on pull requests; no `pull_request_target` | `.github/` | `tests/repo/guardrails.spec.ts` |
+| 11 | **Dados autenticados ficam em um cache** (navegador, proxy, CDN) | `Cache-Control: no-store` em toda resposta de Function e nas respostas do proxy; apenas o `/assets/*`, que não guarda dados, é colocado em cache | `server/upstream.ts` | `tests/bff/proxy.spec.ts` |
+| 12 | **Vazamento de informação** por erros ou logs | Mensagens genéricas com um código; a mensagem bruta do servidor nunca é mostrada; os logs carregam um nome de evento e campos seguros, nunca tokens, cookies, codes, senhas ou bodies | `src/lib/errors.ts`, `server/session.ts` | `tests/bff/*` (os logs são verificados) |
+| 13 | Um **body enorme** ou uma API lenta esgota a Function | Bodies de requisição acima de 1 MiB (16 KiB para a rota de login, que qualquer pessoa pode acessar) são recusados com `413` antes de serem lidos ou de a API ser chamada; as chamadas à API expiram após 10 segundos | `server/body.ts`, `server/upstream.ts`, a Function de login em `functions/api/auth/` | `tests/bff/proxy.spec.ts` e a spec da Function de login em `tests/bff/` |
+| 14 | O usuário **acha que saiu** enquanto a sessão continua viva (logout sem conexão, uma aba fechada) | Um logout que não chega às Functions mantém a sessão e diz isso; o logout por inatividade fecha a tela e envia o logout quando o app abre de novo. Um logout espera um refresh em andamento (usa o mesmo lock), então a resposta tardia desse refresh não consegue definir cookies depois de o logout os limpar | `src/api/client.ts`, `src/auth/AuthProvider.tsx` | `src/auth/AuthProvider.spec.tsx`, `src/layout/UserMenu.spec.tsx`, `src/api/client.spec.ts`, `e2e/session.spec.ts` (sem conexão; um logout durante um refresh lento) |
+| 15 | **Força bruta** no login | A API limita as tentativas e responde `429` com `Retry-After`; o app mostra quando tentar de novo e não repete | a API | `src/pages/LoginPage.spec.tsx` |
+| 16 | Uma **dependência ou workflow comprometidos** | Lock file; Dependabot; CodeQL; `npm audit` no CI; workflows com o menor privilégio; secrets apenas nos environments `dev` e `prd` e nunca em pull requests; sem `pull_request_target` | `.github/` | `tests/repo/guardrails.spec.ts` |
 
-The numbers identify the threats, and they do not change: a project has one login, so it drops the threat that belongs to the other, and its table skips that number.
+Os números identificam as ameaças e não mudam: um projeto tem um login, então descarta a ameaça que pertence ao outro, e a sua tabela pula esse número.
 
-## Residual risks
+## Riscos residuais
 
-- **A script in the page can still act as the user** (threat 2). The CSP makes it harder to inject one and to send data out; the API must authorize every action and, for sensitive ones, ask again (a password, a code).
-- **No rate limit in the Functions.** Throttling belongs to the API; add a Cloudflare rate-limiting rule on `/api/auth/*` if it has none.
-- **Browsers without Web Locks** can race two tabs on a refresh (threat 7), or a logout against a refresh (threat 14). The API's reuse detection then ends the session of that user, and an API whose logout ends the whole session ([API-CONTRACT.md](API-CONTRACT.md)) leaves at worst a cookie that no longer works. Rare, and recoverable by logging in.
-- **The tests run in Chrome, and in Firefox for the session and security specs** (a separate CI job). **WebKit is not covered**: Safari does not keep a `Secure` cookie on `http://localhost`, so the specs would fail for a reason that is not in the code. Web Locks and `BroadcastChannel` exist in Safari, but nothing here proves them there.
-- **GitHub Actions are pinned to a version tag, not to a commit hash.** A moved tag could change what runs. Pin them to a hash if the repository holds a valuable secret.
-- **The fake API is not secure** and must never face the internet ([ADR 0005](adr/0005-fake-api.md)).
-- **The refresh cookie lasts 30 days** because the Functions cannot read the lifetime of the token; the API enforces the real one.
+- **Um script na página ainda pode agir como o usuário** (ameaça 2). A CSP dificulta injetar um e enviar dados para fora; a API deve autorizar toda ação e, nas sensíveis, pedir de novo (uma senha, um código).
+- **Nenhum rate limit nas Functions.** O throttling pertence à API; adicione uma regra de rate limiting da Cloudflare em `/api/auth/*` se ela não tiver nenhuma.
+- **Navegadores sem Web Locks** podem fazer duas abas disputarem um refresh (ameaça 7), ou um logout contra um refresh (ameaça 14). A detecção de reuso da API então encerra a sessão desse usuário, e uma API cujo logout encerra a sessão inteira ([API-CONTRACT.md](API-CONTRACT.md)) deixa, no pior caso, um cookie que não funciona mais. Raro, e recuperável fazendo login de novo.
+- **Os testes rodam no Chrome, e no Firefox para as specs de sessão e segurança** (um job de CI separado). **O WebKit não é coberto**: o Safari não mantém um cookie `Secure` em `http://localhost`, então as specs falhariam por um motivo que não está no código. Web Locks e `BroadcastChannel` existem no Safari, mas nada aqui prova isso lá.
+- **As GitHub Actions são fixadas em uma tag de versão, não em um hash de commit.** Uma tag movida poderia mudar o que roda. Fixe-as em um hash se o repositório guardar um segredo valioso.
+- **A API falsa não é segura** e nunca deve ficar exposta à internet ([ADR 0005](adr/0005-fake-api.md)).
+- **O cookie de refresh dura 30 dias** porque as Functions não conseguem ler o tempo de vida do token; a API faz valer o real.
 
-## What the API has to do
+## O que a API precisa fazer
 
-The app is a second line of defense, never the only one. The API must: check the key and the token on every call; authorize each action for that user; validate every input; rotate refresh tokens and detect reuse; limit login attempts; keep an audit log; and answer the codes of [API-CONTRACT.md](API-CONTRACT.md).
+O app é uma segunda linha de defesa, nunca a única. A API deve: verificar a chave e o token em toda chamada; autorizar cada ação para aquele usuário; validar toda entrada; rotacionar os refresh tokens e detectar reuso; limitar as tentativas de login; manter um log de auditoria; e responder os códigos do [API-CONTRACT.md](API-CONTRACT.md).
 
-## Keeping this document true
+## Mantendo este documento verdadeiro
 
-When a change adds a route, a cookie, a header, a dependency with network access or a new way to sign in, add or change a row, and the test that proves it. A row without a test is a promise, and should say so.
+Quando uma mudança adicionar uma rota, um cookie, um header, uma dependência com acesso à rede ou uma nova forma de autenticação, adicione ou altere uma linha, e o teste que a prova. Uma linha sem teste é uma promessa, e deve dizer isso.
 
-Number a new row after the last one, and never reuse or renumber an old one: reviews and pull requests refer to the numbers.
+Numere uma linha nova depois da última, e nunca reutilize nem renumere uma antiga: revisões e pull requests se referem aos números.
