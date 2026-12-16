@@ -1,6 +1,6 @@
 # Órbita
 
-> Uma frase sobre o que este app faz. Substitua esta linha.
+> A interface da Órbita: o Office (resumir, redigir e classificar texto) e o Dev (revisar trechos de código), sobre o Órbita Gateway, com a auditoria do tenant para o administrador.
 
 Um app React que autentica usuários e conversa com uma API por meio de um backend for the frontend nas Cloudflare Pages Functions. Os tokens vivem em cookies HttpOnly e nunca são expostos ao JavaScript.
 
