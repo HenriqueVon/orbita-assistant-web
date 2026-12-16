@@ -76,7 +76,7 @@ export function AiRequestScreen({ title, description, inputLabel, inputPlacehold
       <PageHeader title={title} description={description} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-5">
           <Card className="space-y-5 p-6">
             <p className="text-body-md text-on-surface-variant">{t('ai.dataNotice')}</p>
 
@@ -186,7 +186,7 @@ function ResultCard({ result, note }: { result: AiRequestResult; note?: string }
         </div>
       </dl>
 
-      <p className="whitespace-pre-wrap rounded-lg bg-surface-container px-4 py-3 text-body-md text-on-surface">{result.output}</p>
+      <p className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-surface-container px-4 py-3 text-body-md text-on-surface">{result.output}</p>
 
       <p className="text-label-sm text-on-surface-variant">{t('ai.result.simulatedHint')}</p>
       {note && <p className="text-body-md text-on-surface">{note}</p>}
