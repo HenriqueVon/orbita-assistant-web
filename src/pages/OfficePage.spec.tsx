@@ -107,10 +107,10 @@ describe('OfficePage', () => {
     expect(text.value.length).toBeGreaterThan(2000);
   });
 
-  it('should say the budget is used up, not that there were too many attempts, and keep the screen usable', async () => {
+  it('should say the remaining balance is not enough for the request, not that the budget is over or that there were too many attempts, and keep the screen usable', async () => {
     stubApi({
       'GET /ai/budgets' : { body: budgets },
-      'POST /ai/requests': { status: 429, headers: { 'Retry-After': '86400' }, body: { code: 'BUDGET_EXCEEDED', message: 'The monthly budget of the team is exhausted' } },
+      'POST /ai/requests': { status: 429, headers: { 'Retry-After': '86400' }, body: { code: 'BUDGET_EXCEEDED', message: 'The remaining budget of the team is not enough for this request' } },
     });
     renderSignedIn(<OfficePage />, user);
 
@@ -118,9 +118,8 @@ describe('OfficePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/monthly budget of this team is used up/);
-    expect(alert.textContent).toMatch(/nothing was charged/);
-    expect(alert.textContent).not.toMatch(/Too many/);
+    expect(alert.textContent).toBe('The team\u2019s remaining budget is too low for this request. Nothing was charged.');
+    expect(alert.textContent).not.toMatch(/used up|Too many/);
     expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByText('Simulated')).toBeNull();
   });
