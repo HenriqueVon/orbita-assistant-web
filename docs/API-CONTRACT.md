@@ -7,7 +7,7 @@ O navegador nunca vê este contrato: ele só conversa com o `/api` da própria o
 ## Convenções
 
 - `API_URL` é a URL base **com o seu path de versão** (por exemplo `https://api.example.com/v1/api`). Toda rota abaixo é relativa a ela.
-- Toda requisição leva `x-api-key: <API_KEY>`. Uma requisição sem a chave correta é respondida com `401` e código `UNAUTHORIZED`.
+- Toda requisição leva `x-api-key: <API_KEY>`. Uma requisição sem a chave, ou com a chave errada, é respondida com `401` e código `UNAUTHORIZED`: nunca `403`, que fica para a sessão válida sem acesso a este app.
 - Requisições e respostas são JSON (`Content-Type: application/json`).
 - Um erro tem o body `{ "message": string, "code": string }`. Um `400` causado pelo body ou pela query também tem `issues: [{ "path": string, "message": string, "code": string }]`.
 - O proxy encaminha um body de requisição de no máximo **1 MiB** (`MAX_BODY_BYTES` em `server/body.ts`) e responde `413 PAYLOAD_TOO_LARGE` a um maior sem chamar a API. Aumente o limite para uma rota que receba uploads, ou faça streaming deles.
