@@ -4,7 +4,7 @@
 // you when one of them was left behind.
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { onRequestPost as login } from '../../functions/api/auth/login';
 import { onRequest as proxy } from '../../functions/api/[[path]]';
 import { onRequestPost as logout } from '../../functions/api/auth/logout';
@@ -320,5 +320,72 @@ describe('the audit trail against the fake API', () => {
 
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({ code: 'INSUFFICIENT_ROLE' });
+  });
+});
+
+// These tests count the cents of a team from zero, so each one gets a fake API of its own: the one above is shared and
+// keeps the spending of the tests before.
+describe('the budget and the input of a request against a new fake API', () => {
+  const sharedServer = () => ({ server, env });
+  let saved: ReturnType<typeof sharedServer>;
+
+  beforeEach(async () => {
+    saved = sharedServer();
+    server = createMockApi({ apiKey: API_KEY, accessTtlSeconds: 900, allowedRedirectHosts: ['app.test'] });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    env = { API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/api`, API_KEY };
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    ({ server, env } = saved);
+  });
+
+  it('should refuse 20 cents with 11 left, keep the 49 used, and then accept 3 cents', async () => {
+    const browser = await signedIn();
+    const used = async () => ((await (await browser.api(['ai', 'budgets'])).json() as { items: { teamId: string; usedCents: number }[] })
+      .items.find((item) => item.teamId === 'team-engineering'))?.usedCents;
+    // The engineering team has 60 cents. Three code reviews of 1,000 characters are 45 and a classification of 1,500 is 4.
+    for (let i = 0; i < 3; i++) await ask(browser, { teamId: 'team-engineering', taskType: 'review-code', input: 'x'.repeat(1000) });
+    await ask(browser, { teamId: 'team-engineering', taskType: 'classify', input: 'x'.repeat(1500) });
+    expect(await used()).toBe(49);
+
+    // 1,001 characters of review-code: advanced model, 10 + 2 x 5 = 20 cents, and only 11 are left
+    const refused = await ask(browser, { teamId: 'team-engineering', taskType: 'review-code', input: 'x'.repeat(1001) });
+
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toMatchObject({ code: 'BUDGET_EXCEEDED' });
+    expect(await used()).toBe(49);
+
+    const accepted = await ask(browser, { teamId: 'team-engineering', taskType: 'classify', input: 'x' });
+
+    expect(accepted.status).toBe(200);
+    expect(await accepted.json()).toMatchObject({ costCents: 3, budget: { usedCents: 52, remainingCents: 8, warning: true } });
+  });
+
+  it.each([
+    ['spaces', '   '],
+    ['tabs', '\t\t'],
+    ['line breaks', '\n\n'],
+    ['a mix', ' \t\n \r\n '],
+  ])('should refuse an input made only of %s with 400, charging nothing', async (_label, input) => {
+    const browser = await signedIn();
+
+    const refused = await ask(browser, { teamId: 'team-support', taskType: 'summarize', input });
+
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ issues: [{ path: 'input', code: 'custom' }] });
+    const budgets = await (await browser.api(['ai', 'budgets'])).json() as { items: { teamId: string; usedCents: number }[] };
+    expect(budgets.items.find((item) => item.teamId === 'team-support')?.usedCents).toBe(0);
+  });
+
+  it('should accept indented code as it was sent, charging by its original size', async () => {
+    const browser = await signedIn();
+    const code = `\n    ${'x'.repeat(1000)}\n`;
+
+    const response = await ask(browser, { teamId: 'team-support', taskType: 'review-code', input: code });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ model: 'orbita-pro', costCents: 20 });
   });
 });

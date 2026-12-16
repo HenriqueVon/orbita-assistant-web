@@ -29,7 +29,7 @@ type Props = {
 
 // The screen of a request to the Gateway, shared by Office and Dev: the team, the task, the text, the budget before and
 // after, and the answer with the model, the reason and the simulated cost. Nothing is stored here: the result stays on
-// the screen until the next request.
+// the screen until the next request, or until the team, the task or the text changes.
 export function AiRequestScreen({ title, description, inputLabel, inputPlaceholder, tasks, examples, resultNote }: Props) {
   const t = useT();
   const user = useUser();
@@ -39,6 +39,14 @@ export function AiRequestScreen({ title, description, inputLabel, inputPlacehold
   const [task, setTask] = useState<TaskType>(tasks[0].id);
   const [input, setInput] = useState('');
   const [missing, setMissing] = useState(false);
+
+  // The result and the error belong to the team, the task and the text that were sent. When one of them changes they no
+  // longer describe the screen, so they go away. An answer still on its way is dropped with them: the reset detaches the
+  // request, so it never shows up as the result of the new choice (the budgets are still read again when it settles).
+  function changeContext(change: () => void) {
+    request.reset();
+    change();
+  }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -73,12 +81,12 @@ export function AiRequestScreen({ title, description, inputLabel, inputPlacehold
             <p className="text-body-md text-on-surface-variant">{t('ai.dataNotice')}</p>
 
             <div className="grid gap-4 md:grid-cols-2">
-              <SelectField label={t('ai.team')} value={teamId} onChange={(event) => setTeamId(event.target.value)}>
+              <SelectField label={t('ai.team')} value={teamId} onChange={(event) => changeContext(() => setTeamId(event.target.value))}>
                 {user.teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
               </SelectField>
 
               {tasks.length > 1 && (
-                <SelectField label={t('ai.task')} value={task} onChange={(event) => setTask(event.target.value as TaskType)}>
+                <SelectField label={t('ai.task')} value={task} onChange={(event) => changeContext(() => setTask(event.target.value as TaskType))}>
                   {tasks.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                 </SelectField>
               )}
@@ -92,7 +100,7 @@ export function AiRequestScreen({ title, description, inputLabel, inputPlacehold
               value={input}
               error={missing ? t('ai.inputRequired') : null}
               hint={t('ai.charCount', { count: input.length, max: MAX_INPUT_LENGTH })}
-              onChange={(event) => { setInput(event.target.value); setMissing(false); }}
+              onChange={(event) => changeContext(() => { setInput(event.target.value); setMissing(false); })}
             />
 
             <div className="flex flex-wrap items-center gap-3">
@@ -100,7 +108,7 @@ export function AiRequestScreen({ title, description, inputLabel, inputPlacehold
                 {request.isPending ? t('ai.submitting') : t('ai.submit')}
               </Button>
               {examples.map((example) => (
-                <Button key={example.label} variant="secondary" onClick={() => { setInput(example.text); setMissing(false); }}>
+                <Button key={example.label} variant="secondary" onClick={() => changeContext(() => { setInput(example.text); setMissing(false); })}>
                   {example.label}
                 </Button>
               ))}

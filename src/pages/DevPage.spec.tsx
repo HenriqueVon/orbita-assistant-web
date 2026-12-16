@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testUser } from '@/auth/test-user';
+import { LANGUAGE_KEY } from '@/lib/storage';
 import { DevPage } from './DevPage';
 import { renderSignedIn, stubApi } from './test-support';
 
@@ -47,6 +48,22 @@ describe('DevPage', () => {
     const sent = calls.find((call) => call.key === 'POST /ai/requests')?.body as { taskType: string; input: string };
     expect(sent.taskType).toBe('review-code');
     expect(sent.input.length).toBeGreaterThanOrEqual(1000);
+  });
+
+  it('should say in Portuguese that the balance is not enough for the request, without saying the budget is over', async () => {
+    window.localStorage.setItem(LANGUAGE_KEY, 'pt-BR');
+    stubApi({
+      'GET /ai/budgets'  : { body: budgets },
+      'POST /ai/requests': { status: 429, headers: { 'Retry-After': '86400' }, body: { code: 'BUDGET_EXCEEDED', message: 'The remaining budget of the team is not enough for this request' } },
+    });
+    renderSignedIn(<DevPage />, testUser());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Exemplo longo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('O saldo da equipe é insuficiente para este pedido. Nenhum valor foi cobrado.');
+    expect(alert.textContent).not.toMatch(/acabou/);
   });
 
   it('should keep the short example under 1,000 characters, so it goes to the economic model', async () => {
