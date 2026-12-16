@@ -1,5 +1,5 @@
-# Variables of the Pages Functions (the BFF) for `npm run dev`. `npm run init` copies this file to .dev.vars,
-# which is not committed, with a random API_KEY. In Cloudflare Pages, set the same names as project variables
+# Variables of the Pages Functions (the BFF) for `npm run dev`. copy this file to .dev.vars
+# (`cp .dev.vars.example .dev.vars`), which is not committed, and set a random API_KEY. In Cloudflare Pages, set the same names as project variables
 # (API_KEY as an encrypted secret).
 #
 # This repository may be public: keep only placeholders and local addresses in this file, never a real host or key.
