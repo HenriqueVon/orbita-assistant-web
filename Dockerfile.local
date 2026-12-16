@@ -1,0 +1,16 @@
+FROM node:24-bookworm-slim
+
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && chown node:node /app
+USER node
+
+COPY --chown=node:node package*.json ./
+COPY --chown=node:node scripts/setup-hooks.mjs scripts/
+RUN npm ci --no-audit --no-fund
+
+COPY --chown=node:node . .
+RUN npm run build
+
+CMD ["./node_modules/.bin/wrangler", "pages", "dev", "dist", "--ip", "0.0.0.0", "--port", "8788"]
