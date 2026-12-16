@@ -22,7 +22,7 @@ O `npm run dev` inicia três processos, com prefixos coloridos, e encerra todos 
 Abra **http://localhost:5173** (não `127.0.0.1`, e não a porta 8788).
 Faça login com `demo@example.com` e `demo-password`.
 
-As Functions leem o `.dev.vars` **quando iniciam**; reinicie o `npm run dev` depois de alterá-lo. O `npm run init` o cria a partir do `.dev.vars.example` com uma `API_KEY` aleatória, que a API falsa lê do mesmo arquivo.
+As Functions leem o `.dev.vars` **quando iniciam**; reinicie o `npm run dev` depois de alterá-lo. Crie-o copiando o `.dev.vars.example` (`cp .dev.vars.example .dev.vars`) e troque a `API_KEY` por um valor aleatório; a API falsa lê a chave do mesmo arquivo, e sem ele usa o placeholder do exemplo.
 
 Para ver a sessão se renovar sozinha, dê à API falsa um token de acesso curto e rode os outros dois processos em outros terminais: `MOCK_ACCESS_TTL_SECONDS=20 npm run dev:api` em um shell POSIX, ou `$env:MOCK_ACCESS_TTL_SECONDS = 20; npm run dev:api` no PowerShell. O `MOCK_REFRESH_DELAY_MS` deixa a resposta de um refresh lenta, para que dois refreshes ao mesmo tempo se sobreponham (os testes ponta a ponta o usam).
 
