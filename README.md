@@ -2,7 +2,7 @@
 
 > A interface da Órbita: o Office (resumir, redigir e classificar texto) e o Dev (revisar trechos de código), sobre o Órbita Gateway, com a auditoria do tenant para o administrador.
 
-Este é o frontend do desafio de Tech Lead. A documentação central (SDD, arquitetura, fluxos, evals, roadmap e o roteiro da demonstração) está no [orbita-product-docs](https://github.com/HenriqueVon/orbita-product-docs), e o backend está no [orbita-gateway-api](https://github.com/HenriqueVon/orbita-gateway-api).
+Este é o frontend do desafio de Tech Lead. A documentação central (SDD, arquitetura, fluxos, evals, roadmap, instalação e evidências) está no [orbita-product-docs](https://github.com/HenriqueVon/orbita-product-docs), e o backend está no [orbita-gateway-api](https://github.com/HenriqueVon/orbita-gateway-api).
 
 Um app React que autentica usuários e conversa com o Gateway por meio de um backend for the frontend (BFF) nas Cloudflare Pages Functions. Os tokens vivem em cookies HttpOnly e nunca são expostos ao JavaScript. As telas:
 
@@ -11,6 +11,8 @@ Um app React que autentica usuários e conversa com o Gateway por meio de um bac
 - **Auditoria:** o histórico de pedidos do tenant, só para o `TENANT_ADMIN`.
 
 Em todas, o resultado mostra o modelo, o motivo da escolha, o custo simulado, o saldo da equipe e quantos CPFs e e-mails foram mascarados. Os resultados são simulados: nenhum modelo real é chamado.
+
+Para testar, envie o exemplo longo do Office e confira as datas e o orçamento extraídos. No Dev, o exemplo curto acessa uma posição fora do vetor. Substitua `events[events.length]` por `events.at(-1)` e repita o envio para observar a mudança. Essa segunda chamada usa novamente o orçamento da equipe.
 
 **Stack:** TypeScript · React 19 · Vite · Tailwind 4 · TanStack Query · React Router · Cloudflare Pages Functions · Vitest.
 
@@ -45,13 +47,13 @@ npm run dev:functions
 npm run dev:web
 ```
 
-Abra http://localhost:5173 (não `127.0.0.1` nem a porta 8788) e entre com um usuário do seed, por exemplo `admin.alfa@example.com`, com a senha de `SEED_PASSWORD` do Gateway. A lista dos quatro usuários e os orçamentos de cada equipe estão no [roteiro da demonstração](https://github.com/HenriqueVon/orbita-product-docs/blob/develop/DEMO.md).
+Abra http://localhost:5173 (não `127.0.0.1` nem a porta 8788) e entre com um usuário do seed, por exemplo `admin.alfa@example.com`, com a senha de `SEED_PASSWORD` do Gateway. A lista dos quatro usuários e os orçamentos de cada equipe estão na [tabela de usuários e orçamentos](https://github.com/HenriqueVon/orbita-product-docs/blob/develop/INSTALACAO.md#usuários-e-orçamentos-da-demonstração).
 
-As portas usadas são 3000 (ou a do seu `PORT`), 8788 (Functions) e 5173 (Vite). Se alguma estiver ocupada, troque-a e acerte o `API_URL`.
+Se mudar a porta do Gateway, ajuste `API_URL`. A porta 8788 das Functions também está no proxy de `vite.config.ts`. Se trocar a porta 5173 do Vite, abra o endereço correspondente no navegador.
 
 ## Alternativa de desenvolvimento, com a API falsa
 
-Sem o Gateway, o `npm run dev` inicia a API falsa deste repositório (porta 4010), as Functions (8788) e o Vite (5173), e o `.dev.vars` pode ficar com os valores do exemplo:
+Em um clone novo, copie `.dev.vars.example` para `.dev.vars`. Se o arquivo já existe, confira que `API_URL` aponta para a API falsa local na porta 4010. Sem o Gateway, o `npm run dev` inicia a API falsa deste repositório (porta 4010), as Functions (8788) e o Vite (5173), e o `.dev.vars` pode ficar com os valores do exemplo:
 
 ```bash
 npm ci
@@ -67,6 +69,7 @@ Abra http://localhost:5173 e entre com `demo@example.com` e `demo-password`.
 |---|---|---|
 | Usuários | Os quatro do seed, de dois tenants | Um só, `demo@example.com` |
 | Orçamento, roteamento e auditoria | Regras de verdade, no PostgreSQL | Simulados no código, para os testes |
+| Respostas | Resumos extrativos, rascunhos, classificação e revisão sintática | Frase de teste com tarefa e tamanho, sem análise de conteúdo |
 | Para que serve | Avaliar o produto | Desenvolver e testar a interface sem banco |
 | Testes e CI | Não usa | Usa: o `test:run` e o `test:e2e` rodam contra ela |
 

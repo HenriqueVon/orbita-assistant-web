@@ -22,7 +22,7 @@ const result = {
   complexity : 1,
   reason     : 'complexidade 1 < 3: modelo econômico',
   costCents  : 3,
-  output     : '[orbita-lite] Resposta simulada para uma tarefa de resumo com 11 caracteres.',
+  output     : 'O evento começa às 14h.',
   masked     : { cpf: 0, email: 0 },
   budget     : { limitCents: 500, usedCents: 103, remainingCents: 397, warning: false },
 };
@@ -105,6 +105,7 @@ describe('OfficePage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Long example' }));
     expect(text.value.length).toBeGreaterThan(2000);
+    expect(text.value.length).toBeLessThanOrEqual(3000);
   });
 
   it('should say the remaining balance is not enough for the request, not that the budget is over or that there were too many attempts, and keep the screen usable', async () => {

@@ -16,7 +16,7 @@ const result = {
   complexity : 3,
   reason     : 'complexidade 3 >= 3: modelo avançado',
   costCents  : 15,
-  output     : '[orbita-pro] Resposta simulada para uma tarefa de revisão de código com 1023 caracteres.',
+  output     : 'Linha 4 · Confira o limite.\n\nTroque <= por <.',
   masked     : { cpf: 0, email: 0 },
   budget     : { limitCents: 500, usedCents: 15, remainingCents: 485, warning: false },
 };
@@ -47,7 +47,9 @@ describe('DevPage', () => {
     expect(screen.getByText(/not applied automatically/)).toBeTruthy();
     const sent = calls.find((call) => call.key === 'POST /ai/requests')?.body as { taskType: string; input: string };
     expect(sent.taskType).toBe('review-code');
-    expect(sent.input.length).toBeGreaterThanOrEqual(1000);
+    expect(sent.input.length).toBeGreaterThan(1000);
+    expect(sent.input.length).toBeLessThanOrEqual(2000);
+    expect(screen.getByText(/Confira o limite/).textContent).toBe(result.output);
   });
 
   it('should say in Portuguese that the balance is not enough for the request, without saying the budget is over', async () => {

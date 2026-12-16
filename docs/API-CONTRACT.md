@@ -39,9 +39,11 @@ O Gateway ([orbita-gateway-api](https://github.com/HenriqueVon/orbita-gateway-ap
 
 | Rota | Body ou query | Sucesso | Erros que o app entende |
 |---|---|---|---|
-| `POST /ai/requests` | `{ teamId, taskType, input }` (`taskType`: `classify`, `summarize`, `draft` ou `review-code`; `input` de 1 a 20.000 caracteres, com ao menos um que não seja espaço em branco; o texto válido não é alterado) | `200 { teamId, taskType, model, complexity, reason, costCents, output, masked, budget }` (`masked` é `{ cpf, email }`: quantos CPFs e e-mails o Gateway trocou por `[CPF]` e `[EMAIL]` antes do modelo, nunca os valores) | `400`, `404 NOT_FOUND` (uma equipe de que o usuário não faz parte), `403 BUDGET_NOT_CONFIGURED`, `429 BUDGET_EXCEEDED`, `504 MODEL_TIMEOUT` (o `reason` e o `output` chegam em português e a tela os mostra como vêm, sem traduzi-los) |
+| `POST /ai/requests` | `{ teamId, taskType, input }` (`taskType`: `classify`, `summarize`, `draft` ou `review-code`; `input` de 1 a 20.000 caracteres, com ao menos um que não seja espaço em branco; o texto válido não é alterado) | `200 { teamId, taskType, model, complexity, reason, costCents, output, masked, budget }` (`masked` é `{ cpf, email }`: quantos CPFs e e-mails o Gateway trocou por `[CPF]` e `[EMAIL]` antes do modelo, nunca os valores) | `400`, `404 NOT_FOUND` (uma equipe de que o usuário não faz parte), `403 BUDGET_NOT_CONFIGURED`, `429 BUDGET_EXCEEDED`, `504 MODEL_TIMEOUT` (a tela mostra `reason` e `output` sem tradução. As orientações do Gateway são em português e os trechos extraídos conservam o idioma de origem) |
 | `GET /ai/budgets` | nenhum | `200 { items: [{ teamId, teamName, limitCents, usedCents, remainingCents, warning }] }`, só das equipes do usuário; a equipe sem orçamento tem `limitCents` e `remainingCents` nulos | `401` |
 | `GET /audit-logs` | `limit`, `cursor`, `teamId`, `status` | `200 { items, nextCursor }`, do mais novo para o mais antigo, sem o conteúdo dos pedidos | `403 INSUFFICIENT_ROLE` (quem não é `TENANT_ADMIN`), `400` |
+
+O campo `output` é texto simples com possíveis quebras de linha. O Office pode incluir partes do conteúdo mascarado. O Dev retorna achados e limites da análise. A tela renderiza esse texto com o escape do React e o copia sem interpretação. A API falsa devolve apenas um texto de teste para esse campo.
 
 O servidor escolhe o modelo a cada pedido (por tipo de tarefa e tamanho da entrada) e o app nunca o escolhe. O custo é simulado, em centavos, e a tela o marca como tal.
 
