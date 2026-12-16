@@ -318,6 +318,8 @@ export function createMockApi(options) {
     if (!Object.hasOwn(TASK_BASE_COMPLEXITY, value.taskType)) issues.push({ path: 'taskType', message: 'Invalid task type', code: 'invalid_value' });
     if (typeof value.input !== 'string' || value.input === '') issues.push({ path: 'input', message: 'Input is required', code: 'too_small' });
     else if (value.input.length > MAX_INPUT_LENGTH) issues.push({ path: 'input', message: `Input must have at most ${MAX_INPUT_LENGTH} characters`, code: 'too_big' });
+    // Like the Gateway: whitespace alone is not an input, and a valid text is never trimmed (its size sets the model and the cost).
+    else if (!/\S/.test(value.input)) issues.push({ path: 'input', message: 'Input must have a character that is not whitespace', code: 'custom' });
     if (!body.ok) return invalid(response, 'body', [{ path: '', message: 'Body must be a JSON object', code: 'invalid_type' }]);
     if (issues.length > 0) return invalid(response, 'body', issues);
 
@@ -340,7 +342,7 @@ export function createMockApi(options) {
     const used = budgetUsed.get(team.id) ?? 0;
     if (used + decision.costCents > limit) {
       audit(user, team, 'BUDGET_EXCEEDED', value.taskType, details);
-      return error(response, 429, 'BUDGET_EXCEEDED', 'The monthly budget of the team is exhausted', { 'Retry-After': '86400' });
+      return error(response, 429, 'BUDGET_EXCEEDED', 'The remaining budget of the team is not enough for this request', { 'Retry-After': '86400' });
     }
 
     budgetUsed.set(team.id, used + decision.costCents);
