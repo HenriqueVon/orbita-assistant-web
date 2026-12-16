@@ -2,26 +2,75 @@
 
 > A interface da Órbita: o Office (resumir, redigir e classificar texto) e o Dev (revisar trechos de código), sobre o Órbita Gateway, com a auditoria do tenant para o administrador.
 
-Um app React que autentica usuários e conversa com uma API por meio de um backend for the frontend nas Cloudflare Pages Functions. Os tokens vivem em cookies HttpOnly e nunca são expostos ao JavaScript.
+Este é o frontend do desafio de Tech Lead. A documentação central (SDD, arquitetura, fluxos, evals, roadmap e o roteiro da demonstração) está no [orbita-product-docs](https://github.com/HenriqueVon/orbita-product-docs), e o backend está no [orbita-gateway-api](https://github.com/HenriqueVon/orbita-gateway-api).
+
+Um app React que autentica usuários e conversa com o Gateway por meio de um backend for the frontend (BFF) nas Cloudflare Pages Functions. Os tokens vivem em cookies HttpOnly e nunca são expostos ao JavaScript. As telas:
+
+- **Office:** resumir, redigir e classificar texto, com o modelo que o Gateway escolhe para cada pedido.
+- **Dev:** revisar um trecho de código pelo mesmo caminho.
+- **Auditoria:** o histórico de pedidos do tenant, só para o `TENANT_ADMIN`.
+
+Em todas, o resultado mostra o modelo, o motivo da escolha, o custo simulado, o saldo da equipe e quantos CPFs e e-mails foram mascarados. Os resultados são simulados: nenhum modelo real é chamado.
 
 **Stack:** TypeScript · React 19 · Vite · Tailwind 4 · TanStack Query · React Router · Cloudflare Pages Functions · Vitest.
 
-## Início rápido
+## Início rápido, com o Gateway real
 
-Requisitos: Node.js 24 (veja `.nvmrc`) e npm. Nada além disso: em desenvolvimento o app conversa com a API falsa deste repositório.
+É o caminho para avaliar o produto: o login, o orçamento, o roteamento e a auditoria vêm do Gateway de verdade.
+
+Requisitos: Node.js 24 (veja `.nvmrc`), npm e o Gateway rodando e com o seed aplicado. Siga o README do [orbita-gateway-api](https://github.com/HenriqueVon/orbita-gateway-api) até o `npm run dev` e anote a `PORT` (padrão `3000`) e a `API_KEY` do `.env` dele. Depois, neste repositório:
 
 ```bash
-npm install
+npm ci
+```
+
+```bash
+cp .dev.vars.example .dev.vars
+```
+
+No PowerShell, use `Copy-Item .dev.vars.example .dev.vars`. No `.dev.vars` (nunca o versione), defina:
+
+| Variável | Valor |
+|---|---|
+| `API_URL` | `http://127.0.0.1:<PORT>/v1/api`, com a `PORT` do Gateway |
+| `API_KEY` | a mesma `API_KEY` do `.env` do Gateway |
+
+Use `127.0.0.1` e não `localhost`: com outro serviço na mesma porta do lado do IPv4, o `localhost` pode chegar a ele em vez de ao Gateway. As Functions leem o `.dev.vars` só quando iniciam; reinicie-as depois de alterá-lo. Inicie as Functions e o Vite, em dois terminais, **sem** a API falsa:
+
+```bash
+npm run dev:functions
+```
+
+```bash
+npm run dev:web
+```
+
+Abra http://localhost:5173 (não `127.0.0.1` nem a porta 8788) e entre com um usuário do seed, por exemplo `admin.alfa@example.com`, com a senha de `SEED_PASSWORD` do Gateway. A lista dos quatro usuários e os orçamentos de cada equipe estão no [roteiro da demonstração](https://github.com/HenriqueVon/orbita-product-docs/blob/develop/DEMO.md).
+
+As portas usadas são 3000 (ou a do seu `PORT`), 8788 (Functions) e 5173 (Vite). Se alguma estiver ocupada, troque-a e acerte o `API_URL`.
+
+## Alternativa de desenvolvimento, com a API falsa
+
+Sem o Gateway, o `npm run dev` inicia a API falsa deste repositório (porta 4010), as Functions (8788) e o Vite (5173), e o `.dev.vars` pode ficar com os valores do exemplo:
+
+```bash
+npm ci
 ```
 
 ```bash
 npm run dev
 ```
 
-Abra http://localhost:5173.
-Entre com `demo@example.com` e `demo-password`.
+Abra http://localhost:5173 e entre com `demo@example.com` e `demo-password`.
 
-O `npm run dev` inicia a API falsa (4010), as Functions (8788) e o Vite (5173). Quando você tiver uma API, defina `API_URL` e `API_KEY` no `.dev.vars`: o [docs/API-CONTRACT.md](docs/API-CONTRACT.md) lista o que ela precisa fornecer, e o [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#3-conectar-a-sua-api) traz os passos.
+| | Gateway real | API falsa |
+|---|---|---|
+| Usuários | Os quatro do seed, de dois tenants | Um só, `demo@example.com` |
+| Orçamento, roteamento e auditoria | Regras de verdade, no PostgreSQL | Simulados no código, para os testes |
+| Para que serve | Avaliar o produto | Desenvolver e testar a interface sem banco |
+| Testes e CI | Não usa | Usa: o `test:run` e o `test:e2e` rodam contra ela |
+
+A API falsa segue o contrato de [docs/API-CONTRACT.md](docs/API-CONTRACT.md), e há testes de contrato que a mantêm igual ao que as Functions esperam do Gateway.
 
 ## Git hooks
 
@@ -46,6 +95,8 @@ npm run test:run
 ```bash
 npm run build
 ```
+
+O `npm run test:e2e` conduz o app num navegador real (Playwright) contra a API falsa. Ele usa o Chrome já instalado (`E2E_CHANNEL=msedge` troca por outro; `npx playwright install chromium` baixa um) e precisa das portas 4010 e 8788 livres: pare o `npm run dev` antes.
 
 O CI executa as mesmas verificações em pull requests para `develop` e `main`, e antes de todo deploy.
 
